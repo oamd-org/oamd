@@ -67,3 +67,15 @@ to formalise or the candidate follows immediately by substitution. Require
 the screening model to reject these before broadening the proof language.
 Full-text, licence-aware theorem extraction and stronger equivalence retrieval
 remain research work. Domain configuration alone cannot supply those abilities.
+
+## Uniform multiplier specification · 18 December 2026
+
+Freeze the following additional claim for every future three-variable
+sum-of-squares certificate, including the private two-edge reproduction.
+Given the same ordered pair of sides L and R as the main inequality,
+for every real c > 1 there exist real x,y,z with L(x,y,z) < c R(x,y,z).
+The proof should use the exact saturation witness from the certificate.
+The claim concerns a common multiplier of the entire right side only.
+Do not assert optimality of individual coefficients. Require a separate
+type check and named axiom audit and include it in the replayed module.
+The original five algebraic identities have no multiplier claim.
