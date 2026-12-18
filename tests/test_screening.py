@@ -70,14 +70,19 @@ class Screening(TestCase):
     def test_preserve_review_evidence_after_restart(self):
         data = {
             "proposal": {"query": "sharp graph inequality"},
+            "report": {},
+            "math_receipt": {"test": True},
+            "review": {},
             "item": {"id": "sample", "lean_statement": "x", "tactic": "t"},
         }
         config = {"sources": ["arxiv", "crossref"]}
         records = [
-            dict(title="sharp graph inequality", abstract="ab", source=k, url=k)
+            dict(title="sharp graph inequality " + k, abstract="ab", source=k, url=k)
             for k in config["sources"]
         ]
         with (
+            patch.object(orchestrator.publisher, "proof_gate"),
+            patch.object(orchestrator.review, "math_receipt", return_value={"test": True}),
             patch.object(literature, "search", return_value=records) as fetch,
             patch.object(
                 orchestrator.review,

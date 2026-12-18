@@ -71,6 +71,35 @@ def ask(db, job, role, prompt):
     return reply
 
 
+def completed_reply(db, job, role, prompt):
+    provider = ROUTES.get(role)
+    if provider is None:
+        raise ValueError("unknown role")
+    request = hashlib.sha256(json.dumps([job, role, prompt]).encode()).hexdigest()
+    rows = db.execute(
+        "SELECT u.model, m.reply FROM reasoning_mailbox m "
+        "JOIN reasoning_claims c ON c.request=m.request "
+        "JOIN reasoning_usage u ON u.ticket=c.ticket "
+        "WHERE m.request=? AND m.job=? AND m.role=? AND m.prompt=? "
+        "AND m.provider=? AND c.provider=? AND c.finished=1 AND u.job=?",
+        (request, job, role, prompt, provider, provider, job),
+    ).fetchall()
+    if len(rows) != 1:
+        raise ValueError("missing, inconsistent or ambiguous completed reply")
+    model, reply = rows[0]
+    if not isinstance(reply, str) or not reply.strip() or not isinstance(model, str):
+        raise ValueError("invalid completed reply")
+    if provider == "codex":
+        if not model.startswith("gpt-"):
+            raise ValueError("invalid completed reply model")
+    elif provider == "opencode":
+        if model != OPENCODE_MODEL:
+            raise ValueError("invalid completed reply model")
+    else:
+        raise ValueError("unsupported provider")
+    return request, model, reply
+
+
 def pending(db):
     _schema(db)
     rows = db.execute("""SELECT m.request,m.job,m.role,m.prompt,m.provider,c.ticket,c.claimed_at

@@ -79,3 +79,37 @@ The claim concerns a common multiplier of the entire right side only.
 Do not assert optimality of individual coefficients. Require a separate
 type check and named axiom audit and include it in the replayed module.
 The original five algebraic identities have no multiplier claim.
+
+## Evidence for supervised reviews
+
+The claim sent for adversarial review includes both theorem statements,
+the regenerated Lean module, its toolchain and Mathlib versions, assumptions,
+derivation, motivation, domain and primary reference. The prior-work request
+includes a digest of that claim, the query, a digest of the saved search
+results and bounded excerpts. Only the visible records count toward the
+minimum of two providers, two different titles and two different URLs.
+These checks cannot establish distinct intellectual content or priority.
+
+The private SQLite mailbox stores the exact requests and replies. For each
+review the release check reconstructs the prompt and looks up one matching
+completed claim with a usage record in the same job and provider. It checks
+the verdict and the exact reply digest. Abandoned claims have no usage row.
+Validation never enqueues replacement work. Keep the mailbox and usage
+records together when restoring. An old package without this evidence
+needs reassessment. A separate correction or retraction notice can accompany
+an unchanged claim. A substantive change requires a new assessment.
+
+The two request digests, model labels and reply digests accompany the
+verdict fields. The release record omits ticket identifiers, raw prompts and
+source abstracts. The local controller and its database are trusted. This
+documents which responses were recorded, without proving reviewer identity,
+context isolation or fresh reasoning. The supervising PI must actually use
+an independent context and inspect review scope. An external auditor can
+rerun the mathematics without obtaining the private mailbox.
+
+The worker rechecks the pinned files, type audit, named axiom results,
+source hash and replay log before allowing reuse of a generated bound.
+Manuscript files are regenerated from the reviewed inputs in a separate
+directory for comparison during the release check. A second build and proof
+replay occur in a clean directory for publication. These checks do not
+enable production publication.

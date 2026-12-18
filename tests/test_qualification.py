@@ -44,6 +44,12 @@ class QualificationTests(TestCase):
     def test_replay_target_certificate_matches_search(self):
         item = dict(discovery.path_demo()[0], kind="candidate", spec=discovery.PATH_SPEC)
         self.assertIn("positivity", formal.canonical(item))
+        for wrong in (
+            "∀ c : ℝ, 2 < c → ∃ x y z : ℝ, 0 < c * 1",
+            "∀ c : ℝ, 1 < c → ∃ x y z : ℝ, 0 < c * 1",
+        ):
+            with self.assertRaises(ValueError):
+                formal.correspondence(dict(item, optimal_lean=wrong))
         with self.assertRaises(ValueError):
             formal.correspondence(dict(item, statement=item["statement"].replace(">=", ">= 1 + ")))
 

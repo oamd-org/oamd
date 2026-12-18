@@ -53,7 +53,7 @@ def algebra(text, variables):
 
 
 def correspondence(item):
-    # The accepted language has universal real binders and no hypotheses.
+    # The main proposition has universal real binders and no hypotheses.
     header, formal = item["lean_statement"].split(", ", 1)
     variables = header.removeprefix("∀ ").removesuffix(" : ℝ").split()
     prefix = "For all real " + ", ".join(variables) + ", "
@@ -63,6 +63,14 @@ def correspondence(item):
     if "≤" in formal:
         right, left = formal.split("≤")
         a, b = written.split(">=")
+        prefix = "∀ c : ℝ, 1 < c → ∃ x y z : ℝ, "
+        optimal = item.get("optimal_lean", "")
+        if variables != ["x", "y", "z"] or not optimal.startswith(prefix):
+            raise ValueError("multiplier quantifier mismatch")
+        lhs, rhs = optimal[len(prefix) :].split(" < c * ")
+        for formal_side, prose_side in ((lhs, a), (rhs, b)):
+            if sp.expand(algebra(formal_side, variables) - algebra(prose_side, variables)) != 0:
+                raise ValueError("multiplier side mismatch")
     else:
         left, right = formal.split("=")
         a, b = written.split("=")
@@ -84,15 +92,52 @@ def canonical(item):
             raise ValueError("unknown benchmark")
     else:
         spec = certificate(item["spec"])
-    for field in ("statement", "lean_statement", "tactic", "derivation"):
-        if spec[field] != item[field]:
+    for field in (
+        "statement",
+        "lean_statement",
+        "tactic",
+        "derivation",
+        "optimal_statement",
+        "optimal_lean",
+        "optimal_tactic",
+    ):
+        if spec.get(field) != item.get(field):
             raise ValueError("specification mismatch: " + field)
     correspondence(item)
-    return (
-        "import Mathlib.Basic.Real.Basic\nimport Mathlib.Tactic.Ring\n"
-        "import Mathlib.Tactic.Positivity\n\n"
-        f"theorem oamd_main : {spec['lean_statement']} := by\n  {spec['tactic']}\n"
+    imports = "import Mathlib.Basic.Real.Basic\nimport Mathlib.Tactic.Ring\nimport Mathlib.Tactic.Positivity\n"
+    body = f"theorem oamd_main : {spec['lean_statement']} := by\n  {spec['tactic']}\n"
+    if "optimal_lean" in spec:
+        imports += "import Mathlib.Tactic.Linarith\n"
+        body += (
+            f"\ntheorem oamd_optimal : {spec['optimal_lean']} := by\n  {spec['optimal_tactic']}\n"
+        )
+    return imports + "\n" + body
+
+
+def audit_source(item):
+    source = (
+        "import Main\nexample : "
+        + item["lean_statement"]
+        + " := oamd_main\n#print axioms oamd_main\n"
     )
+    if item.get("optimal_lean"):
+        source += (
+            "example : " + item["optimal_lean"] + " := oamd_optimal\n#print axioms oamd_optimal\n"
+        )
+    return source
+
+
+def named_audits(text, optimal):
+    names = ["oamd_main", "oamd_optimal"] if optimal else ["oamd_main"]
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) != len(names):
+        raise ValueError("unexpected number of axiom reports")
+    results = {}
+    for name, line in zip(names, lines, strict=True):
+        if not line.startswith(f"'{name}' "):
+            raise ValueError("unexpected axiom target")
+        results[name] = audit(line.replace(f"'{name}'", "'oamd_main'", 1))
+    return results
 
 
 def audit(text):
@@ -220,7 +265,8 @@ def run(work, log):
     invoke = isolated(work, log)
     invoke(["lean", "-o", "Main.olean", "Main.lean"])
     output = invoke(["lean", "Audit.lean"])
-    axioms = audit(output)
+    audits = named_audits(output, "#print axioms oamd_optimal" in (work / "Audit.lean").read_text())
+    axioms = sorted(set().union(*audits.values()))
     replay = invoke(["leanchecker", "--fresh", "-v", "Main"])
     if "replaying Main with --fresh" not in replay:
         raise ValueError("no replay evidence")
@@ -241,18 +287,18 @@ def verify(dest, item):
     try:
         text = canonical(item)
         (src / "Main.lean").write_text(text)
-        (src / "Audit.lean").write_text(
-            "import Main\nexample : "
-            + item["lean_statement"]
-            + " := oamd_main\n#print axioms oamd_main\n"
-        )
+        (src / "Audit.lean").write_text(audit_source(item))
         validate(item, (src / "Main.lean").read_text())
         report.update(source_sha256=digest(src / "Main.lean"), specification_match=True)
         with tempfile.TemporaryDirectory() as tmp:
             for name in ["Main.lean", "Audit.lean"]:
                 shutil.copyfile(src / name, Path(tmp) / name)
             axioms, output = run(Path(tmp), log)
+        audits = named_audits(output, bool(item.get("optimal_lean")))
+        if sorted(set().union(*audits.values())) != axioms:
+            raise ValueError("inconsistent named audit")
         report.update(
+            named_axioms=audits,
             status="verified",
             axioms=axioms,
             replay=True,

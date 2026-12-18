@@ -153,15 +153,26 @@ def build_package(dest: Path, item: dict, report: dict) -> None:
         "No human review or peer review. "
         "Lean checks only the specified formal statement and its assumptions. It cannot establish novelty, scientific significance or correctness of the prose."
     )
+    statement = item["statement"]
+    optimal_mapping = ""
+    if item.get("optimal_statement"):
+        statement += " " + item["optimal_statement"]
+        optimal_mapping = (
+            "## Uniform multiplier theorem · oamd_optimal\n\n"
+            + item["optimal_statement"]
+            + "\n\n```lean\n"
+            + item["optimal_lean"]
+            + "\n```\n\n"
+        )
     sections = [
-        ("Abstract", item["motivation"] + " " + item["statement"]),
+        ("Abstract", item["motivation"] + " " + statement),
         (
             "Research scope",
             f"Domain: {item['domain']}. {scope}\n"
             f"Item: {item['id']}. Revision: {item['revision']}. Date: {item['date']}.",
         ),
         ("Motivation", item["motivation"]),
-        ("Statement", item["statement"]),
+        ("Statement", statement),
         ("Derivation", item["derivation"]),
         ("Formal verification", proof_status),
         ("Limitations", item["limitations"]),
@@ -272,7 +283,7 @@ h2 {{ margin-top: 2rem; font-size: 1.3em; }}
 
 ## Statement
 
-{item["statement"]}
+{statement}
 
 ## Argument
 
@@ -299,13 +310,13 @@ h2 {{ margin-top: 2rem; font-size: 1.3em; }}
 {item["lean_statement"]}
 ```
 
-Review the formal source in `lean/` and the recorded invocation in `verification/` for the exact declaration, dependencies, and proof scope.
+{optimal_mapping}Review the formal source in `lean/` and the recorded invocation in `verification/` for the exact declaration, dependencies, and proof scope.
 
 ## Verification
 
 {proof_status}
 
-The formal declaration is oamd_main. The same coefficients and quantifiers are rendered in both statements. Human semantic review has not occurred.
+The main declaration is oamd_main. The same coefficients and quantifiers are rendered in both statements. Human semantic review has not occurred.
 """,
     )
     _write(

@@ -55,7 +55,7 @@ def revise(db, identifier, kind, reason):
     data.update(action=kind, notice=notice)
     data["item"]["revision"] += 1
     data["item"]["date"] = today()
-    data["item"]["limitations"] += " " + notice
+    # A separate editorial notice leaves the reviewed claim and limitations intact.
     data["evidence"]["binding"] = state.fingerprint(data["item"])
     state.checkpoint(db, key, "RELEASE_READY", data, notice)
     return dict(id=identifier, queued=kind)

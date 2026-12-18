@@ -85,7 +85,7 @@ def path_investigation(root):
         title="A sharp two-edge path estimate",
         domain="Graph theory and combinatorics",
         motivation="Bound the squared endpoint difference using the energy of a two-edge path, weighted by a common squared factor.",
-        limitations="This is the elementary two-term Cauchy inequality. The kernel checks the bound. Exact arithmetic separately checks the witnesses.",
+        limitations="This is the elementary two-term Cauchy inequality. Lean checks both the bound and failure for every larger multiplier.",
         novelty="Known inequality. The search is a reproducibility exercise.",
         reference="D. A. Spielman, Graphs, Vectors, and Matrices (background)",
         url="https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
@@ -186,18 +186,23 @@ def advance(db, key, stage, d, config, folder):
             )
             + " with SymPy and generated Lean templates"
         )
+        d["math_receipt"] = review.math_receipt(db, key, item, d["review"])
         d["item"] = item
         return "PROOF_FOUND"
     if stage == "PROOF_FOUND":
         return "FORMALISING"
     item = d["item"]
     dest = folder / "research" / item["id"]
+    if stage in {"FORMALISING", "VERIFIED"}:
+        if d.get("math_receipt") != review.math_receipt(db, key, item, d["review"]):
+            raise ValueError("independent mathematical review changed")
     if stage == "FORMALISING":
         d["report"] = publisher.package(dest, item)
         if d["report"]["status"] != "verified":
             return "VERIFICATION_FAILED"
         return "VERIFIED"
     if stage == "VERIFIED":
+        publisher.proof_gate(dest, item, d["report"])
         db.execute(
             "INSERT OR IGNORE INTO library VALUES(?,?,?)",
             (item["lean_statement"], key, item["tactic"]),
@@ -209,18 +214,13 @@ def advance(db, key, stage, d, config, folder):
             # a completed review or substitute a different body of literature.
             state.checkpoint(db, key, stage, d, "prior work snapshot")
         records = d["prior_art"]
-        assessment = literature.assess(query, records)
-        if len(assessment["sources"]) < 2 or not assessment["related"]:
+        assessment = review.assessment(query, records)
+        if not assessment:
             return "ARCHIVED"
-        verdict = review.novelty(db, key, item, records)
+        verdict = review.novelty(db, key, item, query, records)
         if verdict.get("distinct") is not True or verdict.get("sufficient") is not True:
             return "ARCHIVED"
-        item["novelty"] = (
-            "Automated comparison. "
-            + review.prose(verdict["comparison"])
-            + " "
-            + review.prose(verdict["uncertainty"])
-        )
+        item["novelty"] = review.assessment_text(verdict)
         item["model"] = (
             ", ".join(
                 r[0]
@@ -232,17 +232,21 @@ def advance(db, key, stage, d, config, folder):
         )
         d["evidence"] = dict(
             review=d["review"],
+            math_receipt=d["math_receipt"],
             novelty=verdict,
             query=query,
             related=assessment["related"][:10],
             sources=assessment["sources"],
             binding=state.fingerprint(item),
         )
+        d["evidence"]["prior_receipt"] = review.prior_receipt(db, key, item, records, d["evidence"])
         publisher.manuscript.build_package(dest, item, d["report"])
         (dest / "verification/review.json").write_text(json.dumps(d["evidence"], indent=2))
         return "NOVELTY_ASSESSED"
     if stage == "NOVELTY_ASSESSED":
-        publisher.release_gate(dest, item, d["report"], d["evidence"])
+        publisher.release_gate(
+            dest, item, d["report"], d["evidence"], db=db, key=key, records=d["prior_art"]
+        )
         return "RELEASE_READY"
     if stage == "RELEASE_READY" and config["publish"] is True and qualified(db):
         d["release"] = publisher.publish(db, key, d)

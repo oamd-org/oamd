@@ -140,10 +140,14 @@ def certificate(spec):
         raise ValueError("certificate mismatch or no nonzero saturation witness")
     # The formal proposition places the lower bound on the left.
     formula = f"{R} ≤ {L}"
+    point = ", ".join(f"({u} : ℝ)" for u in witness)
     return dict(
         lean_statement=f"∀ x y z : ℝ, {formula}",
         statement=f"For all real x, y, z, {L} >= {R}.",
-        derivation=f"Subtract the right side from the left. Expansion gives {str(gap).replace('**', '^')}. Expanding {S} gives exactly that polynomial. Every coefficient outside a square in this representation is positive. The gap is nonnegative. Equality holds at {witness}, with strictly positive right side.",
+        optimal_statement="For every real c > 1, some real x, y, z violate the inequality after multiplying its entire right side by c.",
+        optimal_lean=f"∀ c : ℝ, 1 < c → ∃ x y z : ℝ, ({L}) < c * ({R})",
+        optimal_tactic=f"intro c hc\n  refine ⟨{point}, ?_⟩\n  linarith only [hc]",
+        derivation=f"Subtract the right side from the left. Expansion gives {str(gap).replace('**', '^')}. Expanding {S} gives exactly that polynomial. Every coefficient outside a square in this representation is positive. The gap is nonnegative. Equality holds at {witness}, with strictly positive right side. At this same point, multiplying the right side by any c > 1 makes it strictly larger than the left side.",
         tactic=f"intro x y z\n  have h : ({L}) - ({R}) = {S} := by ring\n  apply sub_nonneg.mp\n  rw [h]\n  positivity",
     )
 

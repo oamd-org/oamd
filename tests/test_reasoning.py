@@ -59,6 +59,41 @@ class MailboxTests(unittest.TestCase):
         self.queue("é" * (r.INPUT_BYTES // 2))
         self.assertEqual(len(r.pending(self.db)), 1)
 
+    def test_abandoned_claim_is_not_completed(self):
+        req = r.enqueue(self.db, "j1", "screen", "p1")
+        t = r.claim(self.db, "codex", now=0)["ticket"]
+        r.recover(self.db, t, now=r.INTERVAL)
+        with self.assertRaises(ValueError):
+            r.completed_reply(self.db, "j1", "screen", "p1")
+        t2 = r.claim(self.db, "codex", now=r.INTERVAL)["ticket"]
+        r.complete(self.db, t2, "gpt-6-luna", "ok")
+        self.assertEqual(
+            r.completed_reply(self.db, "j1", "screen", "p1"),
+            (req, "gpt-6-luna", "ok"),
+        )
+
+    def test_completed_reply_rejects_changed_or_corrupt_inputs(self):
+        req = r.enqueue(self.db, "j2", "code", "p2")
+        t = r.claim(self.db, "opencode", now=0)["ticket"]
+        r.complete(self.db, t, r.OPENCODE_MODEL, "answer")
+        self.assertEqual(
+            r.completed_reply(self.db, "j2", "code", "p2"),
+            (req, r.OPENCODE_MODEL, "answer"),
+        )
+        for job, role, prompt in [
+            ("j2", "code", "changed"),
+            ("wrong", "code", "p2"),
+            ("j2", "derive", "p2"),
+        ]:
+            with self.assertRaises(ValueError):
+                r.completed_reply(self.db, job, role, prompt)
+        self.db.execute(
+            "UPDATE reasoning_mailbox SET prompt=? WHERE request=?",
+            ("tampered", req),
+        )
+        with self.assertRaises(ValueError):
+            r.completed_reply(self.db, "j2", "code", "p2")
+
 
 if __name__ == "__main__":
     unittest.main()

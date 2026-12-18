@@ -34,8 +34,8 @@ LEAD = dict(title="A test problem on path bounds", url="http://arxiv.org/abs/000
 RECORDS = [
     dict(
         source=s,
-        title="Path bounds for test",
-        url="https://arxiv.org/abs/0000.00000",
+        title="Path bounds for test " + s,
+        url="https://arxiv.org/abs/0000.00000" if s == "arxiv" else "https://doi.org/10.0000/test",
         abstract="test",
     )
     for s in CONFIG["sources"]
@@ -74,6 +74,30 @@ class Pipeline(unittest.TestCase):
             with self.assertRaises(ValueError):
                 formal.audit(missing)
 
+    def test_each_generated_claim_is_audited(self):
+        valid = "'oamd_main' depends on axioms: [propext]"
+        for output in (
+            valid,
+            valid + "\n" + valid,
+            valid + "\n'oamd_optimal' depends on axioms: [sorryAx]",
+        ):
+            with self.assertRaises(ValueError):
+                formal.named_audits(output, True)
+
+    def test_ambiguous_review_and_duplicate_prior_work(self):
+        with self.assertRaises(ValueError):
+            pipe.review.verdict('{"sound":false,"sound":true}', ("sound",))
+        self.assertTrue(pipe.review.assessment("path bounds", RECORDS))
+        for change in [
+            dict(title=RECORDS[0]["title"]),
+            dict(url=RECORDS[0]["url"]),
+            dict(source="arxiv"),
+            dict(title="Unrelated"),
+        ]:
+            self.assertIsNone(
+                pipe.review.assessment("path bounds", [RECORDS[0], dict(RECORDS[1], **change)])
+            )
+
     def test_failure_blocks(self):
         item = discovery.reproduction(3)
         for error, status in [(FileNotFoundError(), "blocked"), (ValueError(), "failed")]:
@@ -85,7 +109,13 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(report["status"], status)
                 with self.assertRaises(ValueError):
                     publisher.release_gate(
-                        self.root, dict(item, id="OAMD-2026-0001", kind="candidate"), report, {}
+                        self.root,
+                        dict(item, id="OAMD-2026-0001", kind="candidate"),
+                        report,
+                        {},
+                        db=self.db,
+                        key="invalid",
+                        records=[],
                     )
                 send.assert_not_called()
 
@@ -139,14 +169,11 @@ class Pipeline(unittest.TestCase):
         def fake_run(work, log):
             (work / "Main.lean").read_text()
             log.extend(["exit 0", "exit 0", "replaying Main with --fresh", "exit 0"])
-            return ["propext"], "'oamd_main' depends on axioms: [propext]"
+            return (
+                ["propext"],
+                "'oamd_main' depends on axioms: [propext]\n'oamd_optimal' depends on axioms: [propext]",
+            )
 
-        def fake_verify(dest, item):
-            verify = original(dest, item)
-            (dest / "lean/lake-manifest.json").write_text('{"test":true}')
-            return verify
-
-        original = formal.verify
         responses = [
             dict(viable=True),
             dict(
@@ -167,32 +194,101 @@ class Pipeline(unittest.TestCase):
         with (
             patch.object(pipe, "qualified", return_value=True),
             patch.object(pipe.literature, "search", return_value=RECORDS),
-            patch.object(reasoning, "ask", side_effect=list(map(json.dumps, responses))),
             patch.object(formal, "run", side_effect=fake_run),
-            patch.object(formal, "verify", side_effect=fake_verify),
             patch.dict(os.environ, OAMD_REPO="test/test", OAMD_GITHUB_TOKEN="test"),
             patch.object(publisher.github, "publish", return_value="https://example.org") as send,
         ):
+            for i, response in enumerate(responses):
+                with self.assertRaises(reasoning.BudgetError):
+                    pipe.cycle(self.db, CONFIG, self.root)
+                claim = reasoning.claim(self.db, "codex", now=i * reasoning.WINDOW)
+                self.assertEqual(claim["role"], ("screen", "derive", "review", "review")[i])
+                reasoning.complete(self.db, claim["ticket"], "gpt-test", json.dumps(response))
+                self.db.close()
+                self.db = state.connect(self.root / "test.sqlite")
             self.assertEqual(pipe.cycle(self.db, CONFIG, self.root)["state"], "RELEASE_READY")
             send.assert_not_called()
             raw = self.db.execute("SELECT data FROM jobs").fetchone()[0]
             data = json.loads(raw)
             item = data["item"]
             dest = self.root / "research" / item["id"]
-            for field in ["title", "statement", "lean_statement"]:
+            key = claim["job"]
+            checks = dict(db=self.db, key=key, records=data["prior_art"])
+            publisher.release_gate(dest, item, data["report"], data["evidence"], **checks)
+            self.assertIn("oamd_optimal", (dest / "theorem_mapping.md").read_text())
+            for rel in ("lean/Audit.lean", "verification/axioms.log", "lean/lake-manifest.json"):
+                original = (dest / rel).read_bytes()
+                (dest / rel).write_text("changed")
+                with self.assertRaises(ValueError):
+                    publisher.proof_gate(dest, item, data["report"])
+                (dest / rel).write_bytes(original)
+            for rel in ("paper/main.pdf", "paper/main.tex", "theorem_mapping.md"):
+                original = (dest / rel).read_bytes()
+                (dest / rel).write_text("unreviewed draft")
+                with self.assertRaisesRegex(ValueError, "manuscript package differs"):
+                    publisher.release_gate(dest, item, data["report"], data["evidence"], **checks)
+                (dest / rel).write_bytes(original)
+            for field in [
+                "title",
+                "statement",
+                "lean_statement",
+                "optimal_lean",
+                "optimal_statement",
+            ]:
                 with self.assertRaises(ValueError):
                     publisher.release_gate(
-                        dest, dict(item, **{field: "modified"}), data["report"], data["evidence"]
+                        dest,
+                        dict(item, **{field: "modified"}),
+                        data["report"],
+                        data["evidence"],
+                        **checks,
                     )
             for flag in ["sound", "useful", "correspondence"]:
                 ev = dict(
                     data["evidence"], review=dict(data["evidence"]["review"], **{flag: False})
                 )
                 with self.assertRaises(ValueError):
-                    publisher.release_gate(dest, item, data["report"], ev)
+                    publisher.release_gate(dest, item, data["report"], ev, **checks)
+            # Even recomputing the final item fingerprint cannot authorize a new claim.
+            altered = dict(item, limitations="Entirely new assumptions")
+            altered_ev = dict(data["evidence"], binding=state.fingerprint(altered))
+            publisher.manuscript.build_package(dest, altered, data["report"])
+            with self.assertRaisesRegex(ValueError, "completed reply"):
+                publisher.release_gate(dest, altered, data["report"], altered_ev, **checks)
+            publisher.manuscript.build_package(dest, item, data["report"])
+            for changed in [
+                dict(checks, key="another-job"),
+                dict(
+                    checks,
+                    records=[
+                        dict(r, abstract=r["abstract"] + " changed") for r in data["prior_art"]
+                    ],
+                ),
+            ]:
+                with self.assertRaisesRegex(ValueError, "completed reply"):
+                    publisher.release_gate(dest, item, data["report"], data["evidence"], **changed)
+            for label in ("math_receipt", "prior_receipt"):
+                ev = dict(data["evidence"])
+                del ev[label]
+                with self.assertRaisesRegex(ValueError, "review changed"):
+                    publisher.release_gate(dest, item, data["report"], ev, **checks)
+            self.assertEqual(reasoning.pending(self.db), [])
+            self.db.execute("SAVEPOINT tamper")
+            self.db.execute(
+                "UPDATE reasoning_mailbox SET reply=? WHERE request=?",
+                (
+                    json.dumps(dict(responses[2], rationale="Changed justification")),
+                    data["evidence"]["math_receipt"]["request_sha256"],
+                ),
+            )
+            with self.assertRaisesRegex(ValueError, "changed review verdict"):
+                publisher.publish(self.db, key, data)
+            send.assert_not_called()
+            self.db.execute("ROLLBACK TO tamper")
+            self.db.execute("RELEASE tamper")
             (dest / "lean/Main.lean").write_text("sorry")
             with self.assertRaises(ValueError):
-                publisher.release_gate(dest, item, data["report"], data["evidence"])
+                publisher.release_gate(dest, item, data["report"], data["evidence"], **checks)
             # Release rebuilds from the sealed specification in a clean directory.
             self.assertEqual(
                 pipe.cycle(self.db, dict(CONFIG, publish=True), self.root)["state"], "PUBLISHED"
