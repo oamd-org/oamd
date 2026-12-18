@@ -73,6 +73,7 @@ def main():
             "status",
             "models",
             "enqueue",
+            "archive-lead",
             "pending",
             "claim",
             "complete",
@@ -138,6 +139,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = state.connect(folder / "oamd.sqlite")
         try:
+            if args.command == "archive-lead":
+                return state.archive_lead(db, args.job, args.reason)
             if args.command == "enqueue":
                 return {
                     "request": reasoning.enqueue(

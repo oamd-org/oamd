@@ -64,3 +64,23 @@ The PDF is typeset directly by the harness. It does not certify a TeX build.
 The fixed benchmark search illustrates a known elementary estimate. It never
 generates a public identifier or release. Check `bin/oamd status` for the
 current build and `bin/oamd pending` for work awaiting a reply.
+
+## Screening and resumption
+
+The signal detector checks the surrounding abstract for author claims
+of resolution. It retains partial results and contextual snippets. A
+flag only identifies a passage worth examining. Check its source and
+record why the actual question remains open before requesting derivations.
+
+For an unscreened false positive, use
+`bin/oamd archive-lead --job FULL_JOB_KEY --reason "Specific reason based on the source"`.
+The caller must check the source first. The transaction archives only a
+DISCOVERED job and closes its unclaimed screen requests. An active or
+previously claimed request prevents this action. The initial data, PI
+decision, event history and existing usage remain inspectable. The same
+decision may be repeated safely after an interruption. This operation
+cannot grant a proof status or certify a candidate.
+
+During novelty screening the selected metadata records are saved with
+the verified job. A restart reuses this exact evidence while consuming a
+reply. A later assessment of newer literature is a separate decision.

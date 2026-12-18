@@ -106,3 +106,42 @@ def metrics(db):
     result["tokens"] = {"input": usage["input_tokens"], "output": usage["output_tokens"]}
     result["released_notes"] = count("SELECT count(distinct key) FROM releases")
     return result
+
+
+def archive_lead(db, key, reason):
+    """PI rejection before worker assignment. Preserve records and all pacing debits."""
+    if not isinstance(reason, str) or not 12 <= len(reason.strip()) <= 500:
+        raise ValueError("Provide a specific archive reason")
+    with reasoning._write(db):
+        row = db.execute("SELECT state,data FROM jobs WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise ValueError("Unknown job")
+        stage, payload = row
+        data = json.loads(payload)
+        if stage == "ARCHIVED" and data.get("pi_archive") == reason:
+            return {"job": key, "already_archived": True}
+        if stage != "DISCOVERED":
+            raise ValueError("Only unscreened leads can be retired")
+        if db.execute(
+            """SELECT 1 FROM reasoning_mailbox AS m
+          LEFT JOIN reasoning_claims c ON c.request=m.request
+          WHERE m.job=? AND (m.role!='screen' OR m.reply IS NOT NULL OR c.ticket IS NOT NULL)""",
+            (key,),
+        ).fetchone():
+            raise ValueError("A worker has already been assigned or the request is not a screen")
+        now = int(time.time())
+        data["pi_archive"] = reason
+        db.execute(
+            "UPDATE jobs SET state='ARCHIVED',data=?,updated=? WHERE key=?",
+            (json.dumps(data), now, key),
+        )
+        db.execute(
+            "INSERT INTO events VALUES(?,?,?,?)",
+            (key, "ARCHIVED", "PI screening decision: " + reason, now),
+        )
+        # No worker call, ticket or synthetic usage. Retain the exact original prompt.
+        closed = db.execute(
+            "UPDATE reasoning_mailbox SET reply=? WHERE job=? AND role='screen' AND reply IS NULL",
+            (json.dumps({"viable": False, "decision_by": "PI", "rationale": reason}), key),
+        ).rowcount
+        return {"job": key, "archived": True, "screens_closed": closed}

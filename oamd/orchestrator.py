@@ -178,7 +178,12 @@ def advance(db, key, stage, d, config, folder):
             (item["lean_statement"], key, item["tactic"]),
         )
         query = review.prose(d["proposal"]["query"], 140)
-        records = literature.search(query, sources=config["sources"], limit=6)
+        if "prior_art" not in d:
+            d["prior_art"] = literature.search(query, sources=config["sources"], limit=6)
+            # The mailbox hashes its evidence. Re-querying on resume could orphan
+            # a completed review or substitute a different body of literature.
+            state.checkpoint(db, key, stage, d, "prior work snapshot")
+        records = d["prior_art"]
         assessment = literature.assess(query, records)
         if len(assessment["sources"]) < 2 or not assessment["related"]:
             return "ARCHIVED"

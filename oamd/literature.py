@@ -293,6 +293,48 @@ _SIGNALS = (
 )
 
 
+_CLAIMS_SOLUTION = re.compile(
+    r"\b(?:we (?:prove|disprove|settle|resolve|refute)|(?:was|is|has been) (?:proved|resolved|settled)|resolving|settling)\b",
+    re.I,
+)
+_STILL_OPEN = re.compile(
+    r"\b(?:still|remains?|remain|unresolved|unsolved|open question|open problem)\b", re.I
+)
+_NEXT_ANSWER = re.compile(
+    r"^(?:in (?:this|the present) (?:paper|work|note),? )?we (?:now )?"
+    r"(?:give|find|establish|determine|prove|obtain) (?:the )?(?:optimal|sharp|best possible) constant\b",
+    re.I,
+)
+
+
+def resolved_mention(sentence, following, title=False):
+    """Skip specific author claims of resolution, without adjudicating validity."""
+    if _STILL_OPEN.search(sentence):
+        return bool(re.search(r"\bconstant\b", sentence, re.I) and _NEXT_ANSWER.search(following))
+    if re.search(r"\bconjecture\b", sentence, re.I) and re.match(
+        r"^this conjecture (?:was|is|has been) (?:settled|proved|resolved)\b", following, re.I
+    ):
+        return not re.search(
+            r"\b(?:partial|only|special case|if|under|assuming)\b", following, re.I
+        )
+    if _CLAIMS_SOLUTION.search(sentence) and re.search(r"\bconjectur\w*\b", sentence, re.I):
+        return not re.search(
+            r"\b(?:special case|partial|conditionally|assuming|provided|if|under)\b", sentence, re.I
+        )
+    if title and re.search(r"\bconjecture\b", sentence, re.I):
+        # Suppress a title only when the opening sentence names the same conjecture.
+        for who in re.findall(r"([\w-]+)(?:'s|’s) conjecture\b", sentence, re.I):
+            if re.search(
+                r"\bwe (?:prove|settle|resolve|disprove) "
+                + re.escape(who)
+                + r"(?:'s|’s) conjecture\b",
+                following,
+                re.I,
+            ):
+                return not re.search(r"\b(?:if|under|assuming|case|partial)\b", following, re.I)
+    return False
+
+
 def opportunities(records: list[dict]) -> list[dict]:
     """Rank candidate questions suggested by titles and abstract sentences.
 
@@ -305,7 +347,12 @@ def opportunities(records: list[dict]) -> list[dict]:
         title = _plain(record.get("title"))
         abstract = _plain(record.get("abstract"))
         sentences = [title] + re.split(r"(?<=[.!?])\s+", abstract)
-        for sentence in dict.fromkeys(sentences):
+        seen = set()
+        for i, sentence in enumerate(sentences):
+            following = sentences[i + 1] if i + 1 < len(sentences) else ""
+            if sentence in seen or resolved_mention(sentence, following, i == 0):
+                continue
+            seen.add(sentence)
             matches = [
                 (weight, label) for pattern, weight, label in _SIGNALS if pattern.search(sentence)
             ]
@@ -315,6 +362,7 @@ def opportunities(records: list[dict]) -> list[dict]:
                         "problem": f"Can the issue in this statement be resolved or clarified? {sentence}",
                         "evidence": sentence,
                         "score": sum(weight for weight, _ in matches),
+                        "following": following[:500],
                         "rationale": ", ".join(label for _, label in matches)
                         + ". Verify against the paper and subsequent work.",
                         "title": title,
