@@ -158,6 +158,8 @@ def render(
         )
         if i.get("status") == "verified":
             links += ("lean/lake-manifest.json",)
+        if not preview:
+            links += ("verification/review.json", "lean/Audit.lean", "LICENSE")
         linkhtml = " · ".join(f'<a href="/{base}/{quote(x, safe="/")}">{esc(x)}</a>' for x in links)
         metadata = (
             "id",
@@ -181,8 +183,11 @@ def render(
             )
             + "</dl>"
         )
-        if repo_url:
-            linkhtml += f' · <a href="{repo_url}/tree/main/{base}">GitHub source</a> · <a href="{repo_url}/issues/new">Report a correction</a> · <a href="{repo_url}/releases">Revisions</a>'
+        if repo_url and not preview:
+            version = f"{ident}-v{quote(str(i['revision']), safe='')}"
+            linkhtml += f' · <a href="{repo_url}/tree/{version}/{base}">GitHub source</a> · <a href="{repo_url}/issues/new">Report a correction</a> · <a href="{repo_url}/releases/tag/{version}">Version {esc(i["revision"])}</a> · <a href="{repo_url}/releases">Revisions</a>'
+        if i.get("optimal_statement"):
+            sections += f"<section><h2>Sharpness</h2><p>{esc(i['optimal_statement'])}</p><pre>{esc(i['optimal_lean'])}</pre></section>"
         math = f"<pre>{esc(i.get('lean_statement'))}</pre>" if i.get("lean_statement") else ""
         if i.get("math_tex") and re.fullmatch(r"[0-9a-z+^= (),/\\-]+", i["math_tex"]):
             math += (

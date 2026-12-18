@@ -1,10 +1,8 @@
-"""Publish an already sanitized static site to a dedicated GitHub Pages branch.
+"""Deliver versioned Git trees to dedicated records and gh-pages branches.
 
-Requires an initialized repository, Pages configured for gh-pages root, and
-OAMD_GITHUB_TOKEN with contents/write permission for that repository. The
-publisher owns gh-pages only if it created the ownership manifest and the
-branch contents still match that manifest. Tags point to complete site
-snapshots, which GitHub archives as source tarballs.
+The private pilot leaves live delivery disabled. Only a repository bearing
+the ownership manifest can be advanced. Repeated deliveries use fast-forward
+updates and immutable tags. Never modify the operator's main branches.
 """
 
 import base64
@@ -169,7 +167,7 @@ def _tree_manifest(api, commit):
     tree_sha = _object_sha(record.get("tree", {}).get("sha"))
     tree = api.call("GET", "/git/trees/" + tree_sha + "?recursive=1")
     if tree.get("truncated") or not isinstance(tree.get("tree"), list):
-        raise PublishError("Unable to verify complete gh-pages tree")
+        raise PublishError("Unable to verify complete managed tree")
     blobs = {}
     for entry in tree["tree"]:
         path = entry.get("path")
@@ -186,7 +184,7 @@ def _tree_manifest(api, commit):
         blobs[path] = _object_sha(entry.get("sha"))
     marker = blobs.pop(_MARKER, None)
     if marker is None:
-        raise PublishError("Existing gh-pages or tag has no OAMD ownership manifest")
+        raise PublishError("Existing branch or tag has no OAMD ownership manifest")
     response = api.call("GET", "/git/blobs/" + marker)
     try:
         data = base64.b64decode(response["content"], validate=False)
@@ -245,15 +243,7 @@ def _validate_release(release, tag, title, summary, expected_url):
     return expected_url
 
 
-def publish(site: Path, repo: str, tag: str, title: str, summary: str) -> str:
-    """Publish an immutable tag and a GitHub release, returning its release URL.
-
-    The dedicated gh-pages branch is updated only by fast-forward. Existing
-    tags, releases and branch files must match OAMD's ownership metadata.
-    Rerun with the identical site and release fields after interrupted calls.
-    Publication assumes the site was generated and checked for public sharing.
-    No repository creation, Pages settings changes, or workflow updates occur.
-    """
+def _validate_target(repo, tag, title, summary):
     if not isinstance(repo, str) or not re.fullmatch(
         r"[A-Za-z0-9-]+/[A-Za-z0-9][A-Za-z0-9._-]*", repo
     ):
@@ -270,50 +260,108 @@ def publish(site: Path, repo: str, tag: str, title: str, summary: str) -> str:
         raise ValueError("invalid release tag")
     if not isinstance(title, str) or not title.strip() or not isinstance(summary, str):
         raise ValueError("release title and summary must be text")
-    files = _site_files(site)
-    manifest = _manifest(files, tag, title, summary)
-    token = os.getenv("OAMD_GITHUB_TOKEN", "").strip()
+
+
+def _prepare(files, repo, tag, title, summary, token, branch, release):
+    """Perform read-only preflight first. The returned function advances one target."""
+    _validate_target(repo, tag, title, summary)
     if not token:
-        raise PublishError("OAMD_GITHUB_TOKEN is required")
+        raise PublishError("missing dedicated repository credential")
+    manifest = _manifest(files, tag, title, summary)
     api = _API(repo, token)
     tag_ref = "tags/" + quote(tag, safe="")
-    release_path = "/releases/tags/" + quote(tag, safe="")
-    expected_url = "https://github.com/" + repo + "/releases/tag/" + quote(tag, safe="")
-    release = api.call("GET", release_path, missing=True)
+    expected_url = "https://github.com/" + repo + "/releases/tag/" + tag
+    existing = api.call("GET", "/releases/" + tag_ref, missing=True) if release else None
     tagged = _ref(api, tag_ref)
     if tagged and _tree_manifest(api, tagged) != manifest:
         raise PublishError("Existing tag differs from the requested publication")
-    if release is not None:
-        if tagged is None:
+    if existing is not None:
+        if not tagged:
             raise PublishError("Existing release is missing its expected commit tag")
-        return _validate_release(release, tag, title, summary, expected_url)
-
-    head = _ref(api, _BRANCH)
+        _validate_release(existing, tag, title, summary, expected_url)
+    head = _ref(api, branch)
     current = _tree_manifest(api, head) if head else None
-    if tagged is None:
-        if current and current.get("tag") == tag and current != manifest:
-            raise PublishError("Existing branch publication has the same tag but different content")
-        tagged = head if current == manifest else _create_snapshot(api, files, manifest, head)
-        api.call("POST", "/git/refs", {"ref": "refs/" + tag_ref, "sha": tagged})
-    if head is None:
-        api.call("POST", "/git/refs", {"ref": "refs/" + _BRANCH, "sha": tagged})
-    elif head != tagged:
+    if current and current.get("tag") == tag and current != manifest:
+        raise PublishError("Existing branch publication has the same tag but different content")
+    if existing and not head:
+        raise PublishError("Managed branch is missing for an existing release")
+    older = False
+    if tagged and head and head != tagged:
         comparison = api.call("GET", "/compare/" + tagged + "..." + head)
-        if comparison.get("status") not in ("ahead", "identical"):
-            # GitHub enforces fast-forward atomically, including concurrent updates.
-            api.call("PATCH", "/git/refs/" + _BRANCH, {"sha": tagged, "force": False})
-    if _ref(api, tag_ref) != tagged:
-        raise PublishError("Release tag changed during publication")
-    release = api.call(
-        "POST",
-        "/releases",
-        {
-            "tag_name": tag,
-            "target_commitish": tagged,
-            "name": title,
-            "body": summary,
-            "draft": False,
-            "prerelease": False,
-        },
+        if comparison.get("status") not in ("ahead", "behind"):
+            raise PublishError("Tag and branch do not share a linear history")
+        older = comparison["status"] == "ahead"
+    if branch == "heads/records" and current and not older:
+        # Never drop another note or silently change its versioned downloads, e.g.
+        # after restoring an old local database or upgrading the renderer.
+        changed_id = tag.rsplit("-v", 1)[0]
+        prefix = "research/" + changed_id + "/"
+        for path, sha in current["files"].items():
+            if path.startswith("research/") and not path.startswith(prefix):
+                if manifest["files"].get(path) != sha:
+                    raise PublishError("An earlier research package changed without a revision")
+    if current == manifest and tagged and head != tagged:
+        raise PublishError("Unexpected tag commit")
+
+    def commit():
+        if _ref(api, branch) != head:
+            raise PublishError("Managed branch changed during preflight")
+        target = tagged
+        if not target:
+            target = head if current == manifest else _create_snapshot(api, files, manifest, head)
+            if _tree_manifest(api, target) != manifest:
+                raise PublishError("Created tree does not match local content")
+            api.call("POST", "/git/refs", {"ref": "refs/" + tag_ref, "sha": target})
+        if head is None:
+            api.call("POST", "/git/refs", {"ref": "refs/" + branch, "sha": target})
+        elif head != target and not older:
+            api.call("PATCH", "/git/refs/" + branch, {"sha": target, "force": False})
+        if _ref(api, tag_ref) != target or _ref(api, branch) != (head if older else target):
+            raise PublishError("Managed reference changed during publication")
+        if not release:
+            return target
+        if existing is None:
+            response = api.call(
+                "POST",
+                "/releases",
+                dict(
+                    tag_name=tag,
+                    target_commitish=target,
+                    name=title,
+                    body=summary,
+                    draft=False,
+                    prerelease=False,
+                ),
+            )
+            _validate_release(response, tag, title, summary, expected_url)
+        return expected_url
+
+    return current["tag"] if current else None, commit
+
+
+def publish_pair(records, pages, repo, tag, title, summary):
+    """Research precedes Pages. Resume a partial delivery with the identical pair."""
+    from .snapshots import compare
+
+    compare(records, pages, tag, shadow=False)
+    site_repo = os.environ.get("OAMD_SITE_REPO", "")
+    archive_token = os.environ.get("OAMD_GITHUB_TOKEN", "").strip()
+    site_token = os.environ.get("OAMD_SITE_TOKEN", "").strip()
+    _validate_target(repo, tag, title, summary)
+    _validate_target(site_repo, tag, title, summary)
+    if (
+        repo.casefold() == site_repo.casefold()
+        or not site_token
+        or not archive_token
+        or site_token == archive_token
+    ):
+        raise PublishError("Distinct archive and site targets and credentials required")
+    old_archive, deliver = _prepare(
+        records, repo, tag, title, summary, archive_token, "heads/records", True
     )
-    return _validate_release(release, tag, title, summary, expected_url)
+    old_pages, deploy = _prepare(pages, site_repo, tag, title, summary, site_token, _BRANCH, False)
+    if old_archive != old_pages and old_archive != tag:
+        raise PublishError("Finish the interrupted archive revision before another release")
+    url = deliver()
+    deploy()
+    return url

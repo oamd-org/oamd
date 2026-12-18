@@ -21,6 +21,7 @@ from oamd import (
     orchestrator as pipe,
 )
 from oamd.__main__ import backup, revise
+from tests.test_github import FakeGitHub
 
 FORM = dict(
     left=[[2, 0, 0, 0, 0, 1, -1], [2, 0, 0, -1, 0, 0, 1]],
@@ -103,7 +104,7 @@ class Pipeline(unittest.TestCase):
         for error, status in [(FileNotFoundError(), "blocked"), (ValueError(), "failed")]:
             with (
                 patch.object(formal, "run", side_effect=error),
-                patch.object(publisher.github, "publish") as send,
+                patch.object(publisher.github, "publish_pair") as send,
             ):
                 report = publisher.package(self.root, item)
                 self.assertEqual(report["status"], status)
@@ -146,7 +147,10 @@ class Pipeline(unittest.TestCase):
         db.close()
 
     def test_switch_alone_cannot_publish(self):
-        with patch.object(publisher.github, "publish") as send, self.assertRaises(RuntimeError):
+        with (
+            patch.object(publisher.github, "publish_pair") as send,
+            self.assertRaises(RuntimeError),
+        ):
             pipe.cycle(self.db, dict(CONFIG, publish=True), self.root)
         send.assert_not_called()
 
@@ -195,8 +199,16 @@ class Pipeline(unittest.TestCase):
             patch.object(pipe, "qualified", return_value=True),
             patch.object(pipe.literature, "search", return_value=RECORDS),
             patch.object(formal, "run", side_effect=fake_run),
-            patch.dict(os.environ, OAMD_REPO="test/test", OAMD_GITHUB_TOKEN="test"),
-            patch.object(publisher.github, "publish", return_value="https://example.org") as send,
+            patch.dict(
+                os.environ,
+                OAMD_REPO="test/test",
+                OAMD_GITHUB_TOKEN="test",
+                OAMD_SITE_REPO="test/site",
+                OAMD_SITE_TOKEN="test-site",
+            ),
+            patch.object(
+                publisher.github, "publish_pair", return_value="https://example.org"
+            ) as send,
         ):
             for i, response in enumerate(responses):
                 with self.assertRaises(reasoning.BudgetError):
@@ -294,8 +306,105 @@ class Pipeline(unittest.TestCase):
                 pipe.cycle(self.db, dict(CONFIG, publish=True), self.root)["state"], "PUBLISHED"
             )
             send.assert_called_once()
+            records, pages, repo, tag, title, summary = send.call_args.args
+            self.assertIn(
+                "/tree/" + tag + "/research/" + item["id"],
+                pages["research/" + item["id"] + "/index.html"].decode(),
+            )
+            self.assertNotIn("style.css", records)
+            self.assertIn("style.css", pages)
+            self.assertIsNone(state.pending_delivery(self.db))
             revise(self.db, item["id"], "RETRACTED", "Test retraction")
             self.assertEqual(
                 pipe.cycle(self.db, dict(CONFIG, publish=True), self.root)["state"], "RETRACTED"
             )
-            self.assertTrue(send.call_args.args[2].endswith("-v2"))
+            self.assertTrue(send.call_args.args[3].endswith("-v2"))
+            second = send.call_args.args
+            self.assertNotIn("Library.lean", second[0])
+        # Exercise the real two-stage transport with two in-memory GitHub endpoints.
+        archive, web = FakeGitHub(), FakeGitHub()
+        env = {
+            "OAMD_GITHUB_TOKEN": "archive-only",
+            "OAMD_SITE_TOKEN": "site-only",
+            "OAMD_SITE_REPO": "example/site",
+        }
+
+        def clients(target, token):
+            if target == "example/project":
+                self.assertEqual(token, "archive-only")
+                return archive
+            self.assertEqual((target, token), ("example/site", "site-only"))
+            return web
+
+        def issue(r=records, w=pages, t=tag):
+            return publisher.github.publish_pair(r, w, "example/project", t, title, summary)
+
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(publisher.github, "_API", side_effect=clients),
+        ):
+            with self.assertRaises(ValueError):
+                issue(w=dict(pages, **{"catalogue.json": b"[]"}))
+            with self.assertRaises(ValueError):
+                issue(w=dict(pages, **{"index.html": b"changed"}))
+            with self.assertRaises(ValueError):
+                issue(w=dict(pages, **{"notes.txt": b"extra"}))
+            with (
+                patch.dict(os.environ, OAMD_SITE_TOKEN="archive-only"),
+                self.assertRaises(publisher.github.PublishError),
+            ):
+                issue()
+            self.assertFalse(archive.calls)
+            web.fail_branch = True
+            with self.assertRaisesRegex(publisher.github.PublishError, "interrupted branch"):
+                issue()
+            self.assertIn(tag, archive.releases)
+            self.assertNotIn("refs/heads/gh-pages", web.refs)
+            with self.assertRaisesRegex(publisher.github.PublishError, "Finish the interrupted"):
+                issue(second[0], second[1], second[3])
+            web.fail_branch = False
+            archive.calls.clear()
+            issue()
+            self.assertTrue(all(c[0] == "GET" for c in archive.calls))
+            self.assertEqual(len(web.commits), 1)
+            self.assertEqual(web.refs["refs/heads/gh-pages"], web.refs["refs/tags/" + tag])
+            self.assertNotIn("refs/heads/gh-pages", archive.refs)
+            self.assertFalse(web.releases)
+            issue(second[0], second[1], second[3])
+            self.assertEqual(len(archive.releases), 2)
+            issue()
+            self.assertEqual(
+                archive.refs["refs/heads/records"], archive.refs["refs/tags/" + second[3]]
+            )
+            self.assertEqual(web.refs["refs/heads/gh-pages"], web.refs["refs/tags/" + second[3]])
+
+    def test_interrupted_delivery_does_not_disappear_at_retry_cap(self):
+        data = dict(item={"id": "OAMD-2026-0009", "revision": 1}, lead={"score": 1})
+        state.checkpoint(self.db, "first", "RELEASE_READY", data)
+        env = dict(
+            OAMD_REPO="test/test",
+            OAMD_GITHUB_TOKEN="test",
+            OAMD_SITE_REPO="test/site",
+            OAMD_SITE_TOKEN="test-site",
+        )
+        with (
+            patch.dict(os.environ, env),
+            patch.object(pipe, "qualified", return_value=True),
+            patch.object(publisher, "publish", side_effect=OSError("down")) as send,
+        ):
+            cfg = dict(CONFIG, publish=True)
+            for _ in range(2):
+                with self.assertRaises(OSError):
+                    pipe.cycle(self.db, cfg, self.root)
+            self.db.close()
+            self.db = state.connect(self.root / "test.sqlite")
+            state.checkpoint(self.db, "another", "RELEASE_READY", dict(data, lead={"score": 5}))
+            self.assertEqual(pipe.cycle(self.db, cfg, self.root), {"delivery_waiting": "first"})
+            self.assertEqual(send.call_count, 2)
+            with self.assertRaises(ValueError):
+                state.retry_delivery(self.db, "wrong")
+            state.retry_delivery(self.db, data["item"]["id"])
+            send.side_effect = None
+            send.return_value = "https://example.org"
+            self.assertEqual(pipe.cycle(self.db, cfg, self.root)["job"], "first")
+            self.assertIsNone(state.pending_delivery(self.db))

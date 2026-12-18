@@ -55,8 +55,9 @@ the elementary two-edge path estimate, deliberately excluded from discovery coun
    comparison with uncertainty. The assessment is bounded by retrieved metadata.
    Missing evidence means archive. An equivalent paper may still be missed.
 6. Rebuild from the saved specification in an empty directory before release,
-   check proof, evidence binding and catalogue consistency, then update a dedicated
-   GitHub Pages branch and immutable release tag. All public claims must retain
+   check proof, evidence binding and catalogue consistency, then prepare the
+   [two repository snapshots](delivery.md). Record the research revision
+   before updating its matching Pages tag and branch. All public claims must retain
    their AI disclosure. Human and peer review are separate fields.
 
 ## Before expansion

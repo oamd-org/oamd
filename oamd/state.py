@@ -59,12 +59,38 @@ def checkpoint(db, key, state, data, detail="", failures=0):
                 "INSERT OR IGNORE INTO releases VALUES(?,?,?)",
                 (key, data["item"]["revision"], json.dumps(data)),
             )
+            db.execute("DELETE FROM settings WHERE key='delivery' AND value=?", (key,))
             if state == "RETRACTED":
                 db.execute("DELETE FROM library WHERE job=?", (key,))
         db.execute("COMMIT")
     except BaseException:
         db.execute("ROLLBACK")
         raise
+
+
+def pending_delivery(db):
+    row = db.execute("SELECT value FROM settings WHERE key='delivery'").fetchone()
+    return row[0] if row else None
+
+
+def reserve_delivery(db, key):
+    # Persist the owner before crossing the first remote write boundary.
+    db.execute("INSERT OR IGNORE INTO settings VALUES('delivery',?)", (key,))
+    if pending_delivery(db) != key:
+        raise RuntimeError("another delivery needs reconciliation")
+
+
+def retry_delivery(db, identifier):
+    key = pending_delivery(db)
+    row = db.execute(
+        """SELECT data,failed FROM jobs WHERE key=? AND state='RELEASE_READY'
+                      AND json_extract(data,'$.item.id')=?""",
+        (key, identifier),
+    ).fetchone()
+    if not row or not row[1]:
+        raise ValueError("no matching interrupted delivery")
+    checkpoint(db, key, "RELEASE_READY", json.loads(row[0]), "retry after operator reconciliation")
+    return dict(retry=identifier)
 
 
 def ingest(db, domain, records, leads):
@@ -86,6 +112,7 @@ def metrics(db):
         return db.execute(sql).fetchone()[0]
 
     result.update(
+        pending_delivery=pending_delivery(db),
         literature_screened=count("SELECT count(*) FROM articles"),
         opportunities=count("SELECT count(*) FROM jobs"),
         reusable_statements=count("SELECT count(*) FROM library"),

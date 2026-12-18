@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import discovery, literature, publisher, reasoning, review, state
+from . import discovery, literature, publisher, reasoning, review, shadow, state
 from .discovery import ROOT
 
 
@@ -60,6 +60,7 @@ def qualify(db, folder=None):
         result = benchmark(root)
         if result["verified"] != 5:
             raise RuntimeError("qualification blocked: " + json.dumps(result))
+        result["shadow"] = shadow.rehearse(root)
         result["negative_controls"] = publisher.formal.negative_checks()
         result["search"] = path_investigation(root / "path")
         if baseline != build_id():
@@ -249,6 +250,7 @@ def advance(db, key, stage, d, config, folder):
         )
         return "RELEASE_READY"
     if stage == "RELEASE_READY" and config["publish"] is True and qualified(db):
+        state.reserve_delivery(db, key)
         d["release"] = publisher.publish(db, key, d)
         return d.get("action", "PUBLISHED")
     raise RuntimeError("release disabled or unqualified")
@@ -262,7 +264,8 @@ def cycle(db, config, folder):
     if not 1 <= config["max_failures"] <= 5 or not 0 <= config["max_repairs"] <= 3:
         raise ValueError("unsafe retry limits")
     if config["publish"] is True and not all(
-        os.getenv(k) for k in ("OAMD_REPO", "OAMD_GITHUB_TOKEN")
+        os.getenv(k)
+        for k in ("OAMD_REPO", "OAMD_GITHUB_TOKEN", "OAMD_SITE_REPO", "OAMD_SITE_TOKEN")
     ):
         raise RuntimeError("release credentials unavailable")
     active = [
@@ -275,8 +278,19 @@ def cycle(db, config, folder):
     # A pending request belongs to exactly one investigation. Other work
     # can proceed while an independent reviewer is unavailable.
     waiting = {r["job"] for r in reasoning.pending(db)}
-    ready = [row for row in active if row[0] not in waiting]
+    owner = state.pending_delivery(db)
+    ready = [
+        row
+        for row in active
+        if row[0] not in waiting
+        and (
+            row[1] != "RELEASE_READY"
+            or (owner in (None, row[0]) and row[3] < config["max_failures"])
+        )
+    ]
     if not ready:
+        if owner and config["publish"]:
+            return dict(delivery_waiting=owner)
         return dict(waiting=len(active))
     key, stage, data, failed = max(
         ready, key=lambda r: (-r[3], r[1] != "DISCOVERED", r[2]["lead"]["score"])
@@ -288,13 +302,15 @@ def cycle(db, config, folder):
             raise
         except Exception as exc:
             failed += 1
-            if failed >= config["max_failures"]:
+            if failed >= config["max_failures"] and stage != "RELEASE_READY":
                 stage = "ARCHIVED"
             state.checkpoint(db, key, stage, data, type(exc).__name__, failed)
             raise
         stage = next_stage
         state.checkpoint(db, key, stage, data)
         failed = 0
-        if stage in state.TERMINAL or (stage == "RELEASE_READY" and not config["publish"]):
+        if stage in state.TERMINAL or (
+            stage == "RELEASE_READY" and (not config["publish"] or owner not in (None, key))
+        ):
             break
     return dict(job=key, state=stage)

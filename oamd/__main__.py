@@ -9,7 +9,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import orchestrator, reasoning, review, state, website
+from . import orchestrator, reasoning, review, shadow, state, website
 from .discovery import ROOT, today
 
 
@@ -21,7 +21,14 @@ def doctor():
     return dict(
         tools=tools,
         credentials={
-            k: bool(os.getenv(k)) for k in ("OAMD_GITHUB_TOKEN", "OAMD_REPO", "OPENALEX_API_KEY")
+            k: bool(os.getenv(k))
+            for k in (
+                "OAMD_GITHUB_TOKEN",
+                "OAMD_REPO",
+                "OAMD_SITE_REPO",
+                "OAMD_SITE_TOKEN",
+                "OPENALEX_API_KEY",
+            )
         },
         python=sys.version.split()[0],
         free_gib=shutil.disk_usage(ROOT).free // 2**30,
@@ -68,6 +75,7 @@ def main():
         "command",
         choices=[
             "doctor",
+            "shadow",
             "benchmark",
             "empty-site",
             "status",
@@ -81,6 +89,7 @@ def main():
             "qualify",
             "cycle",
             "backup",
+            "retry-delivery",
             "correct",
             "retract",
         ],
@@ -108,6 +117,8 @@ def main():
         parser.error("missing --model")
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
+    if args.command == "shadow":
+        return shadow.rehearse(ROOT / "build/dry-run")
     if args.command == "doctor":
         return doctor()
     if args.dry_run or args.command == "benchmark":
@@ -139,6 +150,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = state.connect(folder / "oamd.sqlite")
         try:
+            if args.command == "retry-delivery":
+                return state.retry_delivery(db, args.id)
             if args.command == "archive-lead":
                 return state.archive_lead(db, args.job, args.reason)
             if args.command == "enqueue":

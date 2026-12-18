@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from . import formal_verification as formal
-from . import github, manuscript, review, sitecheck, website
+from . import github, manuscript, review, sitecheck, snapshots, website
 from .state import fingerprint
 
 
@@ -53,7 +53,9 @@ def proof_gate(dest, item, report):
     for name in ("lakefile.toml", "lean-toolchain", "lake-manifest.json"):
         if formal.digest(dest / "lean" / name) != formal.digest(formal.LEAN / name):
             raise ValueError("changed pinned dependency file")
-    audits = formal.named_audits((dest / "verification/axioms.log").read_text(), True)
+    audits = formal.named_audits(
+        (dest / "verification/axioms.log").read_text(), bool(item.get("optimal_lean"))
+    )
     if (
         audits != report.get("named_axioms")
         or sorted(set().union(*audits.values())) != report["axioms"]
@@ -193,8 +195,10 @@ def publish(db, key, data):
             raise ValueError("catalogue failed round trip")
         tag = f"{item['id']}-v{item['revision']}"
         notice = data.get("notice", "")
-        return github.publish(
-            site,
+        records, pages = snapshots.split(site, rows, tag, shadow=False)
+        return github.publish_pair(
+            records,
+            pages,
             repo,
             tag,
             item["title"],

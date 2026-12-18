@@ -38,9 +38,20 @@ confirmation that the worker has stopped. Counts survive restarts. Keep
 job prompts private and credential-free. See oamd/reasoning.py for the adapter
 contract and pacing defaults. Supplying a different adapter is a code change.
 
-The original single-repository release experiment is retained for offline
-tests only. Production requires separate research and website targets, a
-qualified proof environment and explicit activation. Do not deploy the preview.
+## Two-repository rehearsal
+
+After a successful `bin/oamd cycle --dry-run`, run `bin/oamd shadow` to
+recheck all five reproduction packages. This uses two disposable local
+Git repositories, with no credentials or remotes. It records the archive,
+reopens the tag, builds the mirror and compares the bytes of every shared
+file. It deliberately alters a copy of a PDF to check that mismatches fail.
+Inspect `build/dry-run/shadow/report.json` and `snapshot.json`. The temporary
+commit identifiers are local evidence only. The files remain in the preview.
+No rehearsal can create a public release or enable publication.
+
+The [delivery protocol](docs/delivery.md) covers separate repositories,
+revision links, persistent retries and recovery. The public CLI switch
+is disabled during development. Do not deploy benchmark files.
 
 ## Private qualification on Linux
 
@@ -53,7 +64,8 @@ worker to 96 tasks, 6 GiB and two CPU equivalents. The limits also include
 
 Use `bin/oamd benchmark` for five private packages in `build/benchmark`.
 Use `bin/oamd qualify` on the host to run tests, those five proofs, four
-rejection controls and a finite multiplier search with a real Lean proof.
+rejection controls, an offline repository rehearsal and a finite multiplier
+search with Lean proofs of the bound and uniform sharpness.
 Evidence is preserved in the data directory under `qualification/`.
 A failed or interrupted qualification disables research cycles. Changing
 the framework or pins invalidates the previous build fingerprint.

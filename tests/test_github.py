@@ -91,9 +91,9 @@ class FakeGitHub:
                 )
                 self.releases[data["tag_name"]] = release
                 return release
-        if method == "PATCH" and path == "/git/refs/heads/gh-pages":
+        if method == "PATCH" and path in ("/git/refs/heads/gh-pages", "/git/refs/heads/records"):
             assert data["force"] is False
-            ref = "refs/heads/gh-pages"
+            ref = path.removeprefix("/git/")
             if not self.ancestor(self.refs[ref], data["sha"]):
                 raise github.PublishError("not a fast-forward")
             self.refs[ref] = data["sha"]
@@ -114,8 +114,18 @@ class PublishTests(unittest.TestCase):
         patch.object(github, "_API", return_value=self.api).start()
         patch.dict(os.environ, {"OAMD_GITHUB_TOKEN": "fixture-only"}, clear=True).start()
 
-    def publish(self, tag="v1", title="Title", summary="Summary"):
-        return github.publish(self.site, "example/project", tag, title, summary)
+    def publish(self, tag="v1", title="Title", summary="Summary", repo="example/project"):
+        _, send = github._prepare(
+            github._site_files(self.site),
+            repo,
+            tag,
+            title,
+            summary,
+            "fixture-only",
+            "heads/gh-pages",
+            True,
+        )
+        return send()
 
     def test_first_publish_and_retry(self):
         url = self.publish()
@@ -210,7 +220,7 @@ class PublishTests(unittest.TestCase):
     def test_invalid_repo_and_tag(self):
         for repo in ("https://github.com/x/y", "x/../y", "x/y.git"):
             with self.assertRaises(ValueError):
-                github.publish(self.site, repo, "v1", "Title", "Summary")
+                self.publish(repo=repo)
         for tag in ("../tag", "bad/tag", "invalid.lock", "with spaces"):
             with self.assertRaises(ValueError):
                 self.publish(tag)
