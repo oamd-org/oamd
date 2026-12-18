@@ -1,17 +1,57 @@
-"""Supervised, offline reasoning mailbox with persistent claim pacing."""
+"""Durable offline task exchange for external workers."""
 
 import hashlib
 import json
+import re
 import time
+import tomllib
 import uuid
 from contextlib import contextmanager
 
 INPUT_BYTES = 24_000
 OUTPUT_TOKEN_TARGET = 2_000
-INTERVAL = 6 * 3600
+LEASE = 6 * 3600
 WINDOW = 24 * 3600
-ROUTES = {"screen": "codex", "derive": "codex", "review": "codex", "code": "opencode"}
-OPENCODE_MODEL = "deepseek-v4.1-flash-1214"
+DEFAULT_ROUTES = dict(screen="research", derive="research", review="research", code="code")
+ROUTES = DEFAULT_ROUTES.copy()
+MODELS = {}
+
+
+def configure(path):
+    """Install a deployment's route names and optional model restrictions at startup."""
+    config = tomllib.loads(path.read_text()) if path else {"routes": DEFAULT_ROUTES}
+    if set(config) - {"routes", "models"}:
+        raise ValueError("unknown worker setting")
+    routes = config.get("routes")
+    rules = config.get("models", {})
+    if not isinstance(routes, dict) or routes.keys() != DEFAULT_ROUTES.keys():
+        raise ValueError("expected a route for each role")
+    if not all(isinstance(v, str) and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}", v)
+               for v in routes.values()):
+        raise ValueError("invalid provider identifier")
+    if not isinstance(rules, dict) or set(rules) - set(routes.values()):
+        raise ValueError("unknown worker route")
+    for names in rules.values():
+        if not isinstance(names, list) or not names or not all(
+            isinstance(name, str) and re.fullmatch(r"[a-zA-Z0-9_./:+-]+[*]?", name)
+            for name in names
+        ):
+            raise ValueError("invalid worker model rule")
+    ROUTES.clear()
+    ROUTES.update(routes)
+    MODELS.clear()
+    MODELS.update(rules)
+
+
+def check_model(provider, model):
+    if (provider not in ROUTES.values() or not isinstance(model, str)
+            or not 1 <= len(model) <= 160 or not model.isprintable() or model != model.strip()):
+        raise ValueError("invalid worker identity")
+    allowed = MODELS.get(provider)
+    if allowed and not any(
+        model.startswith(rule[:-1]) if rule.endswith("*") else model == rule for rule in allowed
+    ):
+        raise ValueError("model does not match ticket provider")
 
 
 class BudgetError(RuntimeError):
@@ -92,14 +132,7 @@ def completed_reply(db, job, role, prompt):
     model, reply = rows[0]
     if not isinstance(reply, str) or not reply.strip() or not isinstance(model, str):
         raise ValueError("invalid completed reply")
-    if provider == "codex":
-        if not model.startswith("gpt-"):
-            raise ValueError("invalid completed reply model")
-    elif provider == "opencode":
-        if model != OPENCODE_MODEL:
-            raise ValueError("invalid completed reply model")
-    else:
-        raise ValueError("unsupported provider")
+    check_model(provider, model)
     return request, model, reply
 
 
@@ -120,7 +153,7 @@ def pending(db):
                 provider=provider,
                 ticket=ticket,
                 claimed_at=claimed_at,
-                expires_at=claimed_at + INTERVAL if claimed_at is not None else None,
+                expires_at=claimed_at + LEASE if claimed_at is not None else None,
                 output_token_target=OUTPUT_TOKEN_TARGET,
             )
         )
@@ -157,14 +190,6 @@ def claim(db, provider, now=None):
             if not permit or not 0 <= now - measured_at < 60:
                 raise BudgetError("fresh subscription check required")
             db.execute("UPDATE reasoning_meter SET permit=0 WHERE provider=?", (provider,))
-        else:
-            count, latest = db.execute(
-                "SELECT count(*),max(claimed_at) FROM reasoning_claims "
-                "WHERE provider=? AND claimed_at>?",
-                (provider, now - WINDOW),
-            ).fetchone()
-            if count >= 3 or (latest is not None and now - latest < INTERVAL):
-                raise BudgetError("provider claim pacing limit")
         row = db.execute(
             """SELECT request,job,role,prompt FROM reasoning_mailbox
             WHERE provider=? AND reply IS NULL ORDER BY rowid LIMIT 1""",
@@ -173,6 +198,9 @@ def claim(db, provider, now=None):
         if row is None:
             raise BudgetError("no queued request for provider")
         request, job, role, prompt = row
+        key = hashlib.sha256(json.dumps([job, role, prompt]).encode()).hexdigest()
+        if role not in ROUTES or ROUTES[role] != provider or key != request:
+            raise ValueError("assignment does not match request or configured route")
         ticket = uuid.uuid4().hex
         db.execute(
             "INSERT INTO reasoning_claims(ticket,request,provider,claimed_at) VALUES(?,?,?,?)",
@@ -186,19 +214,19 @@ def claim(db, provider, now=None):
         prompt=prompt,
         provider=provider,
         claimed_at=now,
-        expires_at=now + INTERVAL,
+        expires_at=now + LEASE,
         output_token_target=OUTPUT_TOKEN_TARGET,
     )
 
 
 def recover(db, ticket, now=None):
-    """Explicitly release an expired claim, preserving its pacing debit."""
+    """Explicitly release an expired claim, preserving its assignment history."""
     now = int(time.time() if now is None else now)
     with _write(db):
         updated = db.execute(
             """UPDATE reasoning_claims SET finished=1
             WHERE ticket=? AND finished=0 AND claimed_at<=?""",
-            (ticket, now - INTERVAL),
+            (ticket, now - LEASE),
         )
         if updated.rowcount != 1:
             raise BudgetError("no expired active ticket")
@@ -222,10 +250,7 @@ def complete(db, ticket, model, reply, input_tokens=None, output_tokens=None):
         if row is None:
             raise BudgetError("unknown ticket")
         request, provider, finished, job, saved_reply = row
-        if (provider == "opencode" and model != OPENCODE_MODEL) or (
-            provider == "codex" and not model.startswith("gpt-")
-        ):
-            raise ValueError("model does not match ticket provider")
+        check_model(provider, model)
         if finished:
             usage = db.execute(
                 "SELECT model,input_tokens,output_tokens FROM reasoning_usage WHERE ticket=?",
@@ -271,4 +296,4 @@ def stats(db):
 
 
 def models():
-    return dict(codex="supervised GPT workers", opencode=OPENCODE_MODEL)
+    return dict(routes=ROUTES.copy(), models=MODELS.copy())

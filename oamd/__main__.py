@@ -70,12 +70,15 @@ def revise(db, identifier, kind, reason):
 
 def main():
     os.umask(0o077)
+    workers = os.getenv("OAMD_WORKERS")
+    reasoning.configure(Path(workers) if workers else None)
     parser = argparse.ArgumentParser(description="OAMD research controller")
     parser.add_argument(
         "command",
         choices=[
             "doctor",
             "shadow",
+            "recheck-study",
             "benchmark",
             "empty-site",
             "status",
@@ -97,6 +100,9 @@ def main():
     parser.add_argument(
         "--dry-run", action="store_true", help="offline benchmark and site preview only"
     )
+    parser.add_argument("--plan", type=Path)
+    parser.add_argument("--archive", type=Path)
+    parser.add_argument("--audit", type=Path)
     parser.add_argument("--id")
     parser.add_argument("--reason")
     parser.add_argument("--job")
@@ -117,6 +123,12 @@ def main():
         parser.error("missing --model")
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
+    if args.command == "recheck-study":
+        from .study import study
+
+        if not (args.plan and args.archive and args.audit) or args.dry_run:
+            parser.error("recheck-study needs --plan, --archive and --audit")
+        return study(args.plan, args.archive, args.audit, ROOT / "build/studies")
     if args.command == "shadow":
         return shadow.rehearse(ROOT / "build/dry-run")
     if args.command == "doctor":

@@ -1,9 +1,11 @@
 # OAMD · Open Autonomous Mathematical Discovery
 
 A research harness for theorem discovery, exact checks and reproducibility.
-Early supervised development. See [the mathematical protocol](docs/methodology.md).
-This checkout contains a narrow algebraic pilot. Formal qualification is required
-before research cycles. The CLI prevents public deployment.
+Start with [instructions for your AI](START.md). Bring your own research
+agent or work through the CLI. This checkout supports the supervised
+algebraic pipeline and [independent replay of reviewed Lean projects](docs/studies.md).
+The publication switch is disabled during development. See the
+[mathematical protocol](docs/methodology.md).
 
 ## Start locally
 
@@ -14,41 +16,48 @@ The provisioner `bin/bootstrap` targets Ubuntu with an accessible signed
 package index, network access and functioning unprivileged namespaces.
 Lean and Mathlib are pinned in lean/. Retain the first resolved Lake manifest.
 
-## Supervised reasoning
+## Connect your AI
 
-This checkout has no direct model API client. By default workers exchange
-tasks with the PI through SQLite. Use one persistent OAMD_DATA directory
-(default ~/data/oamd). Use a fresh temporary directory for tests only.
-Never use separate ledgers to evade a quota. Example supervised workflow:
+The CLI stores tasks and replies in SQLite. Your AI reads a claimed
+task and supplies its answer. OAMD makes no calls to a model service.
+Use a persistent OAMD_DATA directory for each deployment. Set it to a
+fresh temporary directory in tests. A minimal manual exchange follows.
 
 ```sh
+bin/oamd models
 bin/oamd enqueue --job INV-1 --role review < question.txt
 bin/oamd pending
-bin/oamd claim --provider codex
-bin/oamd complete --ticket TICKET --model gpt-6.2-sol < answer.txt
+bin/oamd claim --provider research
+bin/oamd complete --ticket TICKET --model YOUR_MODEL < answer.txt
 bin/oamd status
 ```
 
-Claims reserve the next task, without launching a model. Supply measured
-`--input-tokens` and `--output-tokens` when available. Omit unknowns. Keep
-replies concise. For internal pipeline tasks supply the requested JSON.
-Rerun the cycle to consume a matching reply. A global active ticket blocks
-concurrent claims. Use `recover --ticket TICKET` only after expiry and
-confirmation that the worker has stopped. Counts survive restarts. Keep
-job prompts private and credential-free. See oamd/reasoning.py for the adapter
-contract and pacing defaults. Supplying a different adapter is a code change.
+A claim reserves a single task. Pass the returned ticket exactly and use
+the actual model identifier. The default route for screening, derivation
+and review is `research`. Implementation uses `code`. Give reviewers a
+fresh context and follow the task's requested reply format. Rerun the
+cycle to consume the reply. If a worker is interrupted, inspect the
+ticket before recovery. Use `recover --ticket TICKET` after its lease
+expires and only when the previous worker has stopped.
 
-A deployment with a trusted subscription observer can switch a provider
-to metered admission by calling `reasoning.record_meter(db, provider, False,
-timestamp)` with an integer Unix timestamp. After a fresh successful check
-it can record True immediately before claiming. This is a one-use permit
-consumed atomically with the ticket. A missing, stale, future or denied
-decision on an enrolled route blocks the claim. The validity window is
-60 seconds. The observer must refresh before each claim and revoke unused
-permits. Preserve that enrollment with the ledger when restoring backups.
-Only unenrolled providers use the standalone fallback spacing. Neither
-mechanism can stop an already running inference or measure an external
-account independently.
+To use other route names point OAMD_WORKERS at a TOML file like this one.
+Keep the same mapping while jobs are in progress. A permitted model list
+for a route is optional. A trailing asterisk permits a model prefix.
+
+```toml
+[routes]
+screen = "reader"
+derive = "solver"
+review = "referee"
+code = "builder"
+
+[models]
+solver = ["my-solver-*"]
+```
+
+Use `bin/oamd models` to check the effective mapping before assigning work.
+A route identifies a queue. The operator supplies the model integration.
+Keep credentials out of the configuration, tasks and research files.
 
 ## Two-repository rehearsal
 

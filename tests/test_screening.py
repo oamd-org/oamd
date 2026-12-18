@@ -51,15 +51,15 @@ class Screening(TestCase):
         self.assertEqual(state.archive_lead(self.db, "job", self.reason)["screens_closed"], 1)
         self.assertTrue(state.archive_lead(self.db, "job", self.reason)["already_archived"])
         self.assertEqual(reasoning.stats(self.db)["replies"], 0)
-        self.assertEqual(reasoning.stats(self.db)["claims_24h"]["codex"], 0)
-        self.assertEqual(reasoning.claim(self.db, "codex")["job"], "other")
+        self.assertEqual(reasoning.stats(self.db)["claims_24h"]["research"], 0)
+        self.assertEqual(reasoning.claim(self.db, "research")["job"], "other")
         self.assertEqual(
             self.db.execute("SELECT count(*) FROM events WHERE state='ARCHIVED'").fetchone()[0], 1
         )
 
     def test_never_cancel_claimed_or_later_work(self):
         reasoning.enqueue(self.db, "job", "screen", "question")
-        ticket = reasoning.claim(self.db, "codex")["ticket"]
+        ticket = reasoning.claim(self.db, "research")["ticket"]
         with self.assertRaises(ValueError):
             state.archive_lead(self.db, "job", self.reason)
         self.assertEqual(reasoning.pending(self.db)[0]["ticket"], ticket)

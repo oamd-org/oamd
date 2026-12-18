@@ -213,7 +213,7 @@ class Pipeline(unittest.TestCase):
             for i, response in enumerate(responses):
                 with self.assertRaises(reasoning.BudgetError):
                     pipe.cycle(self.db, CONFIG, self.root)
-                claim = reasoning.claim(self.db, "codex", now=i * reasoning.WINDOW)
+                claim = reasoning.claim(self.db, "research", now=i)
                 self.assertEqual(claim["role"], ("screen", "derive", "review", "review")[i])
                 reasoning.complete(self.db, claim["ticket"], "gpt-test", json.dumps(response))
                 self.db.close()
