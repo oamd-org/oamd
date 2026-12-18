@@ -1,0 +1,15 @@
+.venv/
+.cache/
+__pycache__/
+.ruff_cache/
+.lake/
+.env*
+!.env.example
+*.sqlite*
+*.db*
+*.log
+*.key
+*.pem
+/dist/
+/build/
+/local/

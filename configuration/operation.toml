@@ -1,0 +1,6 @@
+# "benchmark" runs offline. "research" enables metadata queries and a supervised offline reasoning queue after qualification.
+mode = "benchmark"
+publish = false
+sources = ["arxiv", "crossref"]
+max_failures = 3
+max_repairs = 1

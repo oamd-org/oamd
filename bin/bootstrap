@@ -1,0 +1,17 @@
+#!/bin/sh
+# Non-root setup. APT checks the downloaded package against its signed index.
+set -eu
+cd "$(dirname "$0")/.."
+uv sync --locked
+export PATH="$PWD/.cache/tools/usr/bin:$HOME/.elan/bin:$PATH"
+if ! command -v elan >/dev/null; then
+    mkdir -p .cache/tools
+    (cd .cache/tools
+     apt-get -o Acquire::Retries=1 download elan
+     dpkg-deb --extract ./elan_*.deb .)
+fi
+cd lean
+elan toolchain install "$(cat lean-toolchain)"
+if [ ! -e lake-manifest.json ]; then elan run "$(cat lean-toolchain)" lake update; fi
+elan run "$(cat lean-toolchain)" lake exe cache get
+elan run "$(cat lean-toolchain)" lake env lean --version

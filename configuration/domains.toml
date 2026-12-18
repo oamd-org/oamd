@@ -1,0 +1,24 @@
+[[domain]]
+name = "Control and systems theory"
+query = "quadratic Lyapunov inequalities stability"
+venues = ["IEEE Transactions on Automatic Control", "Automatica", "IEEE Control Systems Letters"]
+
+[[domain]]
+name = "Mathematical optimisation"
+query = "sharp polynomial inequalities optimization"
+venues = ["Mathematical Programming", "SIAM Journal on Optimization", "Operations Research Letters"]
+
+[[domain]]
+name = "Graph theory and combinatorics"
+query = "graph Laplacian energy bounds"
+venues = ["Discrete Mathematics", "SIAM Journal on Discrete Mathematics"]
+
+[[domain]]
+name = "Signal processing theory"
+query = "frame bounds inequalities signal reconstruction"
+venues = ["IEEE Signal Processing Letters", "IEEE Transactions on Signal Processing"]
+
+[[domain]]
+name = "Applied probability and mathematical statistics"
+query = "moment inequalities sharp variance bounds"
+venues = ["Journal of Applied Probability", "Statistics & Probability Letters"]

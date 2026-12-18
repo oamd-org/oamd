@@ -1,0 +1,288 @@
+"""The verifier regenerates the entire source from a constrained specification."""
+
+import ast
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import tomllib
+from pathlib import Path
+
+import sympy as sp
+
+from .discovery import ROOT, certificate, reproduction
+
+LEAN = ROOT / "lean"
+VERSION = (LEAN / "lean-toolchain").read_text().strip()
+REV = tomllib.loads((LEAN / "lakefile.toml").read_text())["require"][0]["rev"]
+ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def algebra(text, variables):
+    """Independently parse the emitted elementary formula without executing it."""
+
+    def visit(node):
+        if isinstance(node, ast.Name) and node.id in variables:
+            return sp.Symbol(node.id, real=True)
+        if isinstance(node, ast.Constant) and type(node.value) is int:
+            return sp.Integer(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -visit(node.operand)
+        if isinstance(node, ast.BinOp):
+            a, b = visit(node.left), visit(node.right)
+            if isinstance(node.op, ast.Add):
+                return a + b
+            if isinstance(node.op, ast.Sub):
+                return a - b
+            if isinstance(node.op, ast.Mult):
+                return a * b
+            if isinstance(node.op, ast.Div) and b.is_Integer and b != 0:
+                return a / b
+            if isinstance(node.op, ast.Pow) and b.is_Integer and 0 <= b <= 4:
+                return a**b
+        raise ValueError("unsupported formula")
+
+    return visit(ast.parse(text.strip().replace("^", "**"), mode="eval").body)
+
+
+def correspondence(item):
+    # The accepted language has universal real binders and no hypotheses.
+    header, formal = item["lean_statement"].split(", ", 1)
+    variables = header.removeprefix("∀ ").removesuffix(" : ℝ").split()
+    prefix = "For all real " + ", ".join(variables) + ", "
+    if not item["statement"].startswith(prefix):
+        raise ValueError("quantifier mismatch")
+    written = item["statement"][len(prefix) :].removesuffix(".")
+    if "≤" in formal:
+        right, left = formal.split("≤")
+        a, b = written.split(">=")
+    else:
+        left, right = formal.split("=")
+        a, b = written.split("=")
+    for x, y in [(left, a), (right, b)]:
+        if sp.expand(algebra(x, variables) - algebra(y, variables)) != 0:
+            raise ValueError("side mismatch")
+
+
+def canonical(item):
+    if item["kind"] == "reproduction":
+        spec = reproduction(int(item["id"].split("-")[1]) - 1)
+        if spec["id"] != item["id"]:
+            raise ValueError("unknown benchmark")
+    else:
+        spec = certificate(item["spec"])
+    for field in ("statement", "lean_statement", "tactic", "derivation"):
+        if spec[field] != item[field]:
+            raise ValueError("specification mismatch: " + field)
+    correspondence(item)
+    return (
+        "import Mathlib.Data.Real.Basic\nimport Mathlib.Tactic.Ring\n"
+        "import Mathlib.Tactic.Positivity\n\n"
+        f"theorem oamd_main : {spec['lean_statement']} := by\n  {spec['tactic']}\n"
+    )
+
+
+def audit(text):
+    matches = re.findall(
+        r"'oamd_main' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", text
+    )
+    if len(matches) != 1:
+        raise ValueError("missing or ambiguous axiom report")
+    axioms = {v.strip() for v in matches[0].split(",") if v.strip()}
+    if not axioms <= ALLOWED:
+        raise ValueError("unapproved axiom")
+    return sorted(axioms)
+
+
+def validate(item, source):
+    if source != canonical(item):
+        raise ValueError("noncanonical proof or declaration")
+
+
+def run(work, log):
+    tool = Path.home() / ".elan/toolchains" / VERSION.replace("/", "--").replace(":", "---")
+    packages = LEAN / ".lake/packages"
+    if not (tool / "bin/leanchecker").is_file() or not (tool / "bin/lean").is_file():
+        raise FileNotFoundError("pinned Lean and leanchecker unavailable")
+    manifest = LEAN / "lake-manifest.json"
+    if not manifest.exists() or not (packages / "mathlib/.lake/build/lib/lean/Mathlib").is_dir():
+        raise FileNotFoundError("pinned Mathlib cache unavailable")
+    pinned = json.loads(manifest.read_text())["packages"]
+    if not any(p["name"] == "mathlib" and p["rev"] == REV for p in pinned):
+        raise ValueError("wrong Mathlib revision")
+    base = [
+        "/usr/bin/prlimit",
+        "--cpu=240",
+        "--fsize=16777216",
+        "--nofile=256",
+        "--nproc=96",
+        "--as=10737418240",
+        "--",
+        "/usr/bin/bwrap",
+        "--unshare-all",
+        "--die-with-parent",
+        "--new-session",
+        "--cap-drop",
+        "ALL",
+        "--clearenv",
+        "--ro-bind",
+        "/usr",
+        "/usr",
+        "--symlink",
+        "usr/lib",
+        "/lib",
+        "--symlink",
+        "usr/lib64",
+        "/lib64",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+        "--ro-bind",
+        str(tool),
+        "/lean",
+        "--bind",
+        str(work),
+        "/work",
+        "--chdir",
+        "/work",
+        "--setenv",
+        "HOME",
+        "/tmp",
+        "--setenv",
+        "PATH",
+        "/lean/bin:/usr/bin",
+        "--setenv",
+        "LEAN_NUM_THREADS",
+        "2",
+    ]
+    paths = ["/work"]
+    for p in pinned:
+        name = p["name"]
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise ValueError("bad dependency")
+        repo = packages / name
+        head = subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True, timeout=10
+        ).strip()
+        if head != p["rev"]:
+            raise ValueError("dependency revision differs from manifest")
+        lib = repo / ".lake/build/lib/lean"
+        if lib.is_dir():
+            paths.append("/deps/" + name)
+            base.extend(["--ro-bind", str(lib), paths[-1]])
+    base.extend(["--setenv", "LEAN_PATH", ":".join(paths), "--remount-ro", "/"])
+
+    def invoke(cmd):
+        with tempfile.TemporaryFile() as out:
+            r = subprocess.run(
+                base + cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                timeout=300,
+                env={"PATH": "/usr/bin:/bin"},
+                cwd=work,
+            )
+            out.seek(0)
+            text = out.read(250000).decode(errors="replace")
+        log.extend(["$ " + " ".join(cmd), text, f"exit {r.returncode}"])
+        if r.returncode or "warning:" in text or "error:" in text:
+            raise ValueError("isolated check failed: " + cmd[0])
+        return text
+
+    invoke(["lean", "-o", "Main.olean", "Main.lean"])
+    output = invoke(["lean", "Audit.lean"])
+    axioms = audit(output)
+    replay = invoke(["leanchecker", "--fresh", "-v", "Main"])
+    if "replaying Main with --fresh" not in replay:
+        raise ValueError("no replay evidence")
+    return axioms, output
+
+
+def verify(dest, item):
+    src = dest / "lean"
+    records = dest / "verification"
+    for d in [src, records]:
+        d.mkdir(parents=True, exist_ok=True)
+    for name in ("lean-toolchain", "lakefile.toml", "lake-manifest.json"):
+        if (LEAN / name).exists():
+            shutil.copyfile(LEAN / name, src / name)
+    log = []
+    output = ""
+    report = dict(status="failed", axioms=[], lean=VERSION, mathlib=REV, replay=False)
+    try:
+        text = canonical(item)
+        (src / "Main.lean").write_text(text)
+        (src / "Audit.lean").write_text(
+            "import Main\nexample : "
+            + item["lean_statement"]
+            + " := oamd_main\n#print axioms oamd_main\n"
+        )
+        validate(item, (src / "Main.lean").read_text())
+        report.update(source_sha256=digest(src / "Main.lean"), specification_match=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ["Main.lean", "Audit.lean"]:
+                shutil.copyfile(src / name, Path(tmp) / name)
+            axioms, output = run(Path(tmp), log)
+        report.update(
+            status="verified",
+            axioms=axioms,
+            replay=True,
+            reason="Lean accepted the declared type and leanchecker replayed the proof.",
+        )
+    except FileNotFoundError as exc:
+        report.update(status="blocked", reason=str(exc))
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        report.update(reason=str(exc))
+    (records / "build.log").write_text("\n".join(log + [report["reason"]]) + "\n")
+    (records / "axioms.log").write_text(output or "No successful axiom audit. See build.log.\n")
+    (records / "report.json").write_text(json.dumps(report, indent=2))
+    (src / "README.md").write_text("""Use the pinned Lean toolchain with elan. In this folder run
+`lake update` only if the manifest is missing, then `lake exe cache get`,
+`lake build Main`, `lake env lean Audit.lean`, and
+`lake env leanchecker --fresh -v Main`. Compare the recorded axiom list,
+source digest and manuscript mapping. Replay uses the Lean kernel again.
+""")
+    return report
+
+
+def negative_checks():
+    """Exercise real Lean failure modes during installation qualification."""
+    attacks = [
+        ("placeholder", "theorem oamd_main : True := by sorry", "True", "warning:"),
+        (
+            "custom axiom",
+            "axiom injected : False\ntheorem oamd_main : False := injected",
+            "False",
+            "unapproved axiom",
+        ),
+        ("weakened", "theorem oamd_main : True := True.intro", "False", "error:"),
+        ("failed", "theorem oamd_main : False := True.intro", "False", "error:"),
+    ]
+    results = {}
+    for label, decl, goal, expected in attacks:
+        log = []
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "Main.lean").write_text(decl + "\n")
+            (work / "Audit.lean").write_text(
+                f"import Main\nexample : {goal} := oamd_main\n#print axioms oamd_main\n"
+            )
+            try:
+                run(work, log)
+            except ValueError as exc:
+                if expected not in "\n".join([*log, str(exc)]):
+                    raise
+                results[label] = "rejected"
+            else:
+                raise ValueError("unsafe verifier accepted " + label)
+    return results
