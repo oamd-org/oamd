@@ -53,6 +53,27 @@ class MailboxTests(unittest.TestCase):
         self.assertEqual(r.claim(self.db, "codex", r.WINDOW)["role"], "screen")
         self.assertIsNone(r.stats(self.db)["input_tokens"])
 
+    def test_metered_pacing(self):
+        for i in range(6):
+            self.queue(f"metered {i}")
+        for i in range(4):
+            r.record_meter(self.db, "codex", True, 100+i)
+            ticket = r.claim(self.db, "codex", 100+i)
+            with self.assertRaisesRegex(r.BudgetError, "active"):
+                r.claim(self.db, "codex", 100+i)
+            r.complete(self.db, ticket["ticket"], "gpt-6-luna", "done")
+            with self.assertRaisesRegex(r.BudgetError, "subscription"):
+                r.claim(self.db, "codex", 100+i)
+        for now, checked, allowed in [(104,104,False), (165,105,True), (106,107,True)]:
+            r.record_meter(self.db, "codex", allowed, checked)
+            with self.assertRaisesRegex(r.BudgetError, "subscription"):
+                r.claim(self.db, "codex", now)
+        r.record_meter(self.db, "codex", False, 108)
+        r.record_meter(self.db, "codex", True, 107)
+        with self.assertRaisesRegex(r.BudgetError, "subscription"):
+            r.claim(self.db, "codex", 108)
+        self.assertEqual(r.stats(self.db)["active"], 0)
+
     def test_utf8_input_limit(self):
         self.queue("é" * (r.INPUT_BYTES // 2 + 1))
         self.assertEqual(r.pending(self.db), [])

@@ -38,6 +38,18 @@ confirmation that the worker has stopped. Counts survive restarts. Keep
 job prompts private and credential-free. See oamd/reasoning.py for the adapter
 contract and pacing defaults. Supplying a different adapter is a code change.
 
+A deployment with a trusted subscription observer can switch a provider
+to metered admission by calling `reasoning.record_meter(db, provider, False,
+timestamp)` with an integer Unix timestamp. After a fresh successful check
+it can record True immediately before claiming. This is a one-use permit
+consumed atomically with the ticket. A missing, stale, future or denied
+decision on an enrolled route blocks the claim. The validity window is
+60 seconds. The observer must refresh before each claim and revoke unused
+permits. Preserve that enrollment with the ledger when restoring backups.
+Only unenrolled providers use the standalone fallback spacing. Neither
+mechanism can stop an already running inference or measure an external
+account independently.
+
 ## Two-repository rehearsal
 
 After a successful `bin/oamd cycle --dry-run`, run `bin/oamd shadow` to

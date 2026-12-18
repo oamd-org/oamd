@@ -27,6 +27,9 @@ def _schema(db):
         claimed_at INTEGER NOT NULL, finished INTEGER NOT NULL DEFAULT 0)""")
     db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS reasoning_active
         ON reasoning_claims(finished) WHERE finished=0""")
+    db.execute("""CREATE TABLE IF NOT EXISTS reasoning_meter(
+        provider TEXT PRIMARY KEY, measured_at INTEGER NOT NULL,
+        permit INTEGER NOT NULL CHECK(permit IN (0,1)))""")
     db.execute("""CREATE TABLE IF NOT EXISTS reasoning_usage(
         ticket TEXT PRIMARY KEY, job TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER)""")
@@ -124,6 +127,19 @@ def pending(db):
     return result
 
 
+def record_meter(db, provider, allowed, measured_at):
+    """Opt a route into external metering. Every grant covers one immediate claim."""
+    if provider not in ROUTES.values() or type(allowed) is not bool or type(measured_at) is not int:
+        raise ValueError("invalid meter decision")
+    with _write(db):
+        db.execute(
+            "INSERT INTO reasoning_meter VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE "
+            "SET measured_at=excluded.measured_at,permit=excluded.permit "
+            "WHERE excluded.measured_at>=measured_at",
+            (provider, measured_at, int(allowed)),
+        )
+
+
 def claim(db, provider, now=None):
     if provider not in ROUTES.values():
         raise ValueError("unknown reasoning provider")
@@ -131,12 +147,24 @@ def claim(db, provider, now=None):
     with _write(db):
         if db.execute("SELECT 1 FROM reasoning_claims WHERE finished=0").fetchone():
             raise BudgetError("a mailbox ticket is active")
-        count, latest = db.execute(
-            "SELECT count(*),max(claimed_at) FROM reasoning_claims WHERE provider=? AND claimed_at>?",
-            (provider, now - WINDOW),
+        meter = db.execute(
+            "SELECT measured_at,permit FROM reasoning_meter WHERE provider=?", (provider,)
         ).fetchone()
-        if count >= 3 or (latest is not None and now - latest < INTERVAL):
-            raise BudgetError("provider claim pacing limit")
+        if meter is not None:
+            # A deployment may require a one-use grant from its own subscription
+            # monitor. Consume it in the same transaction as the ticket.
+            measured_at, permit = meter
+            if not permit or not 0 <= now - measured_at < 60:
+                raise BudgetError("fresh subscription check required")
+            db.execute("UPDATE reasoning_meter SET permit=0 WHERE provider=?", (provider,))
+        else:
+            count, latest = db.execute(
+                "SELECT count(*),max(claimed_at) FROM reasoning_claims "
+                "WHERE provider=? AND claimed_at>?",
+                (provider, now - WINDOW),
+            ).fetchone()
+            if count >= 3 or (latest is not None and now - latest < INTERVAL):
+                raise BudgetError("provider claim pacing limit")
         row = db.execute(
             """SELECT request,job,role,prompt FROM reasoning_mailbox
             WHERE provider=? AND reply IS NULL ORDER BY rowid LIMIT 1""",
