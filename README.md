@@ -84,3 +84,11 @@ cannot grant a proof status or certify a candidate.
 During novelty screening the selected metadata records are saved with
 the verified job. A restart reuses this exact evidence while consuming a
 reply. A later assessment of newer literature is a separate decision.
+
+Each configured domain has a primary query and may include an array
+named `alternatives`. One visit per domain makes a pass. Successive
+passes select successive queries, wrapping at the end of that domain's
+list. A failed search keeps the cursor in place. Successful ingestion
+logs a SEARCH event with raw record count, signal count, new article
+count and distinct new job count. Retries deduplicate work. These are
+operational counts only and never indicate scientific novelty.

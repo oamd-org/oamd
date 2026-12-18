@@ -1,24 +1,29 @@
 [[domain]]
 name = "Control and systems theory"
 query = "quadratic Lyapunov inequalities stability"
+alternatives = ["common quadratic Lyapunov converse switched", "dissipativity inequality stability bound"]
 venues = ["IEEE Transactions on Automatic Control", "Automatica", "IEEE Control Systems Letters"]
 
 [[domain]]
 name = "Mathematical optimisation"
 query = "sharp polynomial inequalities optimization"
+alternatives = ["gradient exact line search worst case", "sharp convex interpolation inequality"]
 venues = ["Mathematical Programming", "SIAM Journal on Optimization", "Operations Research Letters"]
 
 [[domain]]
 name = "Graph theory and combinatorics"
 query = "graph Laplacian energy bounds"
+alternatives = ["spectral graph inequality equality case", "weighted path graph energy resistance"]
 venues = ["Discrete Mathematics", "SIAM Journal on Discrete Mathematics"]
 
 [[domain]]
 name = "Signal processing theory"
 query = "frame bounds inequalities signal reconstruction"
+alternatives = ["tight frame perturbation lower bound", "sampling inequality stability bound"]
 venues = ["IEEE Signal Processing Letters", "IEEE Transactions on Signal Processing"]
 
 [[domain]]
 name = "Applied probability and mathematical statistics"
 query = "moment inequalities sharp variance bounds"
+alternatives = ["complete homogeneous symmetric inequality", "covariance inequality equality case"]
 venues = ["Journal of Applied Probability", "Statistics & Probability Letters"]

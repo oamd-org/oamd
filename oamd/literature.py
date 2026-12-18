@@ -294,7 +294,7 @@ _SIGNALS = (
 
 
 _CLAIMS_SOLUTION = re.compile(
-    r"\b(?:we (?:prove|disprove|settle|resolve|refute)|(?:was|is|has been) (?:proved|resolved|settled)|resolving|settling)\b",
+    r"\b(?:we (?:prove|disprove|settle|resolve|refute)|(?:this|which) (?:resolves|settles|disproves)|(?:was|is|has been) (?:proved|resolved|settled)|resolving|settling)\b",
     re.I,
 )
 _STILL_OPEN = re.compile(
@@ -317,6 +317,12 @@ def resolved_mention(sentence, following, title=False):
         return not re.search(
             r"\b(?:partial|only|special case|if|under|assuming)\b", following, re.I
         )
+    if re.search(r"\bconjecture\b", sentence, re.I) and re.search(
+        r"\bconjecture (?:turns out to be |is )(?:incorrect|false)\b",
+        sentence + " " + following,
+        re.I,
+    ):
+        return True
     if _CLAIMS_SOLUTION.search(sentence) and re.search(r"\bconjectur\w*\b", sentence, re.I):
         return not re.search(
             r"\b(?:special case|partial|conditionally|assuming|provided|if|under)\b", sentence, re.I

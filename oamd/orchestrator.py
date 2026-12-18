@@ -20,6 +20,7 @@ def build_id():
         ROOT / "lean/lean-toolchain",
         ROOT / "lean/lakefile.toml",
         ROOT / "uv.lock",
+        ROOT / "configuration/domains.toml",
     ]
     return state.fingerprint([p.read_text() for p in sorted(files)])
 
@@ -113,12 +114,36 @@ def qualified(db):
 def mine(db, config):
     row = db.execute("SELECT value FROM settings WHERE key='cursor'").fetchone()
     i = int(row[0]) if row else 0
-    domain = discovery.DOMAINS[i % len(discovery.DOMAINS)]
-    db.execute("INSERT OR REPLACE INTO settings VALUES('cursor',?)", (str(i + 1),))
-    records = literature.search(domain["query"], sources=config["sources"], limit=10)
+    lap, index = divmod(i, len(discovery.DOMAINS))
+    domain = discovery.DOMAINS[index]
+    queries = [domain["query"], *domain.get("alternatives", [])]
+    query = queries[lap % len(queries)]
+    records = literature.search(query, sources=config["sources"], limit=10)
     leads = literature.opportunities(records)
+    prior = db.execute("SELECT count(*) FROM articles").fetchone()[0]
+    jobs = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
     state.ingest(db, domain["name"], records, leads)
-    return dict(retrieved=len(records), leads=len(leads))
+    result = dict(
+        domain=domain["name"],
+        query=query,
+        retrieved=len(records),
+        leads=len(leads),
+        new_records=db.execute("SELECT count(*) FROM articles").fetchone()[0] - prior,
+        new_jobs=db.execute("SELECT count(*) FROM jobs").fetchone()[0] - jobs,
+    )
+    # Only advance after ingestion. Retrying an interrupted ingest is idempotent.
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        db.execute("INSERT OR REPLACE INTO settings VALUES('cursor',?)", (str(i + 1),))
+        db.execute(
+            "INSERT INTO events VALUES(?,?,?,?)",
+            ("search-" + str(i), "SEARCH", json.dumps(result), int(time.time())),
+        )
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    return result
 
 
 def advance(db, key, stage, d, config, folder):

@@ -95,3 +95,44 @@ class Screening(TestCase):
             )
             self.assertEqual(fetch.call_count, 1)
             self.assertEqual(reviewer.call_args.args[-1], records)
+
+    def test_closed_historical_signals(self):
+        for abstract in (
+            "This resolves a conjecture posed by A.",
+            "They proposed a conjecture. Unfortunately, the conjecture turns out to be incorrect.",
+            "They proposed a conjecture. The conjecture is false.",
+        ):
+            self.assertEqual(
+                literature.opportunities([dict(title="Long history", abstract=abstract)]), []
+            )
+
+    def test_rotation_and_failure_cursor(self):
+        cfg = {"sources": ["arxiv"]}
+        corpus = [
+            {
+                "title": "Test",
+                "source": "arxiv",
+                "url": "https://arxiv.org/abs/example",
+                "abstract": "Uniqueness remains open.",
+            }
+        ]
+        with patch.object(
+            orchestrator.discovery,
+            "DOMAINS",
+            [dict(name="X", query="first", alternatives=["second"])],
+        ):
+            with patch.object(
+                literature, "search", side_effect=[OSError("offline"), corpus, corpus, corpus]
+            ):
+                with self.assertRaises(OSError):
+                    orchestrator.mine(self.db, cfg)
+                a, b, c = [orchestrator.mine(self.db, cfg) for _ in range(3)]
+                self.assertEqual([i["query"] for i in (a, b, c)], ["first", "second", "first"])
+                self.assertEqual([i["new_jobs"] for i in (a, b, c)], [1, 0, 0])
+                self.assertEqual([i["new_records"] for i in (a, b, c)], [1, 0, 0])
+                self.assertEqual(
+                    self.db.execute("SELECT count(*) FROM events WHERE state='SEARCH'").fetchone()[
+                        0
+                    ],
+                    3,
+                )
