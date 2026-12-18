@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from . import discovery, literature, publisher, reasoning, review, state
@@ -43,7 +44,8 @@ def benchmark(folder):
     return result
 
 
-def qualify(db):
+def qualify(db, folder=None):
+    baseline = build_id()
     db.execute("DELETE FROM settings WHERE key='qualified'")
     subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-q"],
@@ -53,19 +55,51 @@ def qualify(db):
         timeout=120,
     )
     with tempfile.TemporaryDirectory() as tmp:
-        result = benchmark(Path(tmp))
-        # Check the actual certificate and tactic path in addition to ring identities.
-        if result["verified"] == 5:
-            solution, _ = discovery.path_demo()
-            item = dict(solution, spec=discovery.PATH_SPEC, kind="candidate")
-            report = publisher.formal.verify(Path(tmp) / "certificate", item)
-            if report["status"] != "verified":
-                raise RuntimeError("SOS proof qualification failed")
-    if result["verified"] != 5:
-        raise RuntimeError("qualification blocked: " + json.dumps(result))
-    result["negative_controls"] = publisher.formal.negative_checks()
-    db.execute("INSERT INTO settings VALUES('qualified',?)", (build_id(),))
+        root = Path(tmp) if folder is None else folder / "qualification" / str(time.time_ns())
+        result = benchmark(root)
+        if result["verified"] != 5:
+            raise RuntimeError("qualification blocked: " + json.dumps(result))
+        result["negative_controls"] = publisher.formal.negative_checks()
+        result["search"] = path_investigation(root / "path")
+        if baseline != build_id():
+            raise RuntimeError("build changed during qualification")
+        result.update(build=baseline)
+        if folder is not None:
+            result["evidence"] = str(root)
+            (root / "result.json").write_text(json.dumps(result, indent=2))
+    db.execute("INSERT INTO settings VALUES('qualified',?)", (baseline,))
     return result
+
+
+def path_investigation(root):
+    """Exercise a real bounded conjecture search without entering the release queue."""
+    solution, failures = discovery.path_demo()
+    if [k for k, _ in failures] != [4, 3, 2]:
+        raise RuntimeError("unexpected search evidence")
+    item = dict(
+        solution,
+        id="PATH-01",
+        kind="reproduction",
+        spec=discovery.PATH_SPEC,
+        title="A sharp two-edge path estimate",
+        domain="Graph theory and combinatorics",
+        motivation="Bound the squared endpoint difference using the energy of a two-edge path, weighted by a common squared factor.",
+        limitations="This is the elementary two-term Cauchy inequality. The kernel checks the bound. Exact arithmetic separately checks the witnesses.",
+        novelty="Known inequality. The search is a reproducibility exercise.",
+        reference="D. A. Spielman, Graphs, Vectors, and Matrices (background)",
+        url="https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
+        revision=1,
+        date=discovery.today(),
+        model="Codex, SymPy and Lean templates",
+    )
+    dest = root / "research" / item["id"]
+    report = publisher.package(dest, item)
+    evidence = dict(rejected=failures, accepted=1, status=report["status"])
+    (dest / "search.json").write_text(json.dumps(evidence, indent=2))
+    if report["status"] != "verified":
+        raise RuntimeError("SOS proof qualification failed. See " + str(dest))
+    publisher.preview(root, [item], {"Rejected multipliers": len(failures)})
+    return evidence
 
 
 def qualified(db):
@@ -204,8 +238,14 @@ def cycle(db, config, folder):
     ]
     if not active:
         return mine(db, config)
+    # A pending request belongs to exactly one investigation. Other work
+    # can proceed while an independent reviewer is unavailable.
+    waiting = {r["job"] for r in reasoning.pending(db)}
+    ready = [row for row in active if row[0] not in waiting]
+    if not ready:
+        return dict(waiting=len(active))
     key, stage, data, failed = max(
-        active, key=lambda r: (-r[3], r[1] != "DISCOVERED", r[2]["lead"]["score"])
+        ready, key=lambda r: (-r[3], r[1] != "DISCOVERED", r[2]["lead"]["score"])
     )
     for _ in range(20):
         try:

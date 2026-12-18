@@ -110,12 +110,17 @@ def main():
     if args.command == "doctor":
         return doctor()
     if args.dry_run or args.command == "benchmark":
-        return orchestrator.benchmark(ROOT / "build/benchmark")
+        return orchestrator.benchmark(
+            ROOT / ("build/dry-run" if args.dry_run else "build/benchmark")
+        )
     if args.command == "empty-site":
         site = ROOT / "build/public"
         if (site / "research").exists():
             raise RuntimeError("use a clean build/public")
-        website.render(site, [], {}, preview=False)
+        website.render(site, [], {}, preview=False, repo="oamd-org/research")
+        from .sitecheck import check_site
+
+        check_site(site)
         return dict(path=str(site))
     if args.command == "models":
         return reasoning.models()
@@ -155,7 +160,7 @@ def main():
                 reasoning.recover(db, args.ticket)
                 return {"recovered": args.ticket}
             if args.command == "qualify":
-                return orchestrator.qualify(db)
+                return orchestrator.qualify(db, folder)
             if args.command == "backup":
                 return backup(db, folder)
             if args.command == "cycle":

@@ -9,7 +9,7 @@ before research cycles. The CLI prevents public deployment.
 
 Use Python 3.12+ and uv. Run `uv sync --locked`, then `bin/oamd doctor`,
 `.venv/bin/python -m unittest discover` and `bin/oamd cycle --dry-run`. Open
-`build/benchmark/site/index.html`. A blocked Lean check leaves a draft.
+`build/dry-run/site/index.html`. A blocked Lean check leaves a draft.
 The provisioner `bin/bootstrap` targets Ubuntu with an accessible signed
 package index, network access and functioning unprivileged namespaces.
 Lean and Mathlib are pinned in lean/. Retain the first resolved Lake manifest.
@@ -41,3 +41,26 @@ contract and pacing defaults. Supplying a different adapter is a code change.
 The original single-repository release experiment is retained for offline
 tests only. Production requires separate research and website targets, a
 qualified proof environment and explicit activation. Do not deploy the preview.
+
+## Private qualification on Linux
+
+The verifier requires an active user systemd manager with cgroup limits,
+Bubblewrap user namespaces and the exact dependencies pinned in the Lake
+manifest. Each proof runs without network access in a temporary filesystem
+with the dependencies mounted read-only. The transient scope limits the
+worker to 96 tasks, 6 GiB and two CPU equivalents. The limits also include
+240 CPU seconds per process and a 300 second wall clock per command.
+
+Use `bin/oamd benchmark` for five private packages in `build/benchmark`.
+Use `bin/oamd qualify` on the host to run tests, those five proofs, four
+rejection controls and a finite multiplier search with a real Lean proof.
+Evidence is preserved in the data directory under `qualification/`.
+A failed or interrupted qualification disables research cycles. Changing
+the framework or pins invalidates the previous build fingerprint.
+The release switch remains off even when the verifier passes.
+
+For portability the controller generates a PDF and TeX source separately.
+The PDF is typeset directly by the harness. It does not certify a TeX build.
+The fixed benchmark search illustrates a known elementary estimate. It never
+generates a public identifier or release. Check `bin/oamd status` for the
+current build and `bin/oamd pending` for work awaiting a reply.

@@ -3,6 +3,7 @@
 import ast
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -71,7 +72,13 @@ def correspondence(item):
 
 
 def canonical(item):
-    if item["kind"] == "reproduction":
+    if item["kind"] == "reproduction" and item["id"] == "PATH-01":
+        from .discovery import PATH_SPEC
+
+        if item["spec"] != PATH_SPEC:
+            raise ValueError("wrong path specification")
+        spec = certificate(PATH_SPEC)
+    elif item["kind"] == "reproduction":
         spec = reproduction(int(item["id"].split("-")[1]) - 1)
         if spec["id"] != item["id"]:
             raise ValueError("unknown benchmark")
@@ -82,7 +89,7 @@ def canonical(item):
             raise ValueError("specification mismatch: " + field)
     correspondence(item)
     return (
-        "import Mathlib.Data.Real.Basic\nimport Mathlib.Tactic.Ring\n"
+        "import Mathlib.Basic.Real.Basic\nimport Mathlib.Tactic.Ring\n"
         "import Mathlib.Tactic.Positivity\n\n"
         f"theorem oamd_main : {spec['lean_statement']} := by\n  {spec['tactic']}\n"
     )
@@ -105,7 +112,7 @@ def validate(item, source):
         raise ValueError("noncanonical proof or declaration")
 
 
-def run(work, log):
+def isolated(work, log):
     tool = Path.home() / ".elan/toolchains" / VERSION.replace("/", "--").replace(":", "---")
     packages = LEAN / ".lake/packages"
     if not (tool / "bin/leanchecker").is_file() or not (tool / "bin/lean").is_file():
@@ -117,12 +124,19 @@ def run(work, log):
     if not any(p["name"] == "mathlib" and p["rev"] == REV for p in pinned):
         raise ValueError("wrong Mathlib revision")
     base = [
+        # RLIMIT_NPROC counts every thread of this UID, including unrelated jobs.
+        # Scope the task count and aggregate memory to this invocation instead.
+        "/usr/bin/systemd-run",
+        "--user",
+        "--scope",
+        "--quiet",
+        "--property=TasksMax=96",
+        "--property=MemoryMax=6G",
+        "--property=CPUQuota=200%",
         "/usr/bin/prlimit",
         "--cpu=240",
         "--fsize=16777216",
         "--nofile=256",
-        "--nproc=96",
-        "--as=10737418240",
         "--",
         "/usr/bin/bwrap",
         "--unshare-all",
@@ -189,7 +203,7 @@ def run(work, log):
                 stdout=out,
                 stderr=subprocess.STDOUT,
                 timeout=300,
-                env={"PATH": "/usr/bin:/bin"},
+                env={"PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"},
                 cwd=work,
             )
             out.seek(0)
@@ -199,6 +213,11 @@ def run(work, log):
             raise ValueError("isolated check failed: " + cmd[0])
         return text
 
+    return invoke
+
+
+def run(work, log):
+    invoke = isolated(work, log)
     invoke(["lean", "-o", "Main.olean", "Main.lean"])
     output = invoke(["lean", "Audit.lean"])
     axioms = audit(output)

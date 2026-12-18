@@ -12,6 +12,6 @@ if ! command -v elan >/dev/null; then
 fi
 cd lean
 elan toolchain install "$(cat lean-toolchain)"
-if [ ! -e lake-manifest.json ]; then elan run "$(cat lean-toolchain)" lake update; fi
-elan run "$(cat lean-toolchain)" lake exe cache get
+if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$(cat lean-toolchain)" lake update; fi
+elan run "$(cat lean-toolchain)" lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Tactic.Ring Mathlib.Tactic.Positivity Mathlib.Tactic.Linarith Mathlib.Tactic.LinearCombination Mathlib.Tactic.FieldSimp Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Analysis.InnerProductSpace.Basic
 elan run "$(cat lean-toolchain)" lake env lean --version

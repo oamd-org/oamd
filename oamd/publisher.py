@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from . import formal_verification as formal
-from . import github, manuscript, website
+from . import github, manuscript, sitecheck, website
 from .state import fingerprint
 
 
@@ -156,3 +156,4 @@ def preview(folder, items, stats):
     for item in items:
         name = item["id"]
         shutil.copytree(folder / "research" / name, site / "research" / name, dirs_exist_ok=True)
+    sitecheck.check_site(site)

@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape as xml_escape
 from .discovery import DOMAINS as CONFIG
 
 DOMAINS = tuple(d["name"] for d in CONFIG)
-CSS = "*{box-sizing:border-box}body{overflow-wrap:anywhere}header{gap:1rem;flex-wrap:wrap}dt{font-weight:bold}dd{margin:0 0 .7em}h1,h2{font-family:Georgia,serif;font-weight:400}main{min-height:65vh}.hero{border-top:3px solid #146a4d}.hero p:first-child{font-weight:600;color:#146a4d}article h2{line-height:1.25}a{text-underline-offset:.2em}body{margin:0;background:#f7f8f5;color:#19231e;font:16px/1.65 system-ui}a{color:#12664b}header,main,footer{max-width:1050px;margin:auto;padding:1.2rem}header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}nav{display:flex;gap:1rem;flex-wrap:wrap}.hero{padding:5rem 0}h1{font-size:clamp(2.5rem,8vw,5rem);line-height:1.05;max-width:850px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}article{background:white;border:1px solid #ddd;border-radius:10px;padding:1.2rem}.muted{color:#59645e}.notice{background:#fff0ca;padding:1rem}pre{overflow:auto;background:#19231e;color:white;padding:1rem}footer{border-top:1px solid #ddd;margin-top:3rem}"
+CSS = "*{box-sizing:border-box}body{overflow-wrap:anywhere}header{gap:1rem;flex-wrap:wrap}dt{font-weight:bold}dd{margin:0 0 .7em}h1,h2{font-family:Georgia,serif;font-weight:400}main{min-height:65vh}.hero{border-top:3px solid #146a4d}.hero p:first-child{font-weight:600;color:#146a4d}article h2{line-height:1.25}a{text-underline-offset:.2em}body{margin:0;background:#f7f8f5;color:#19231e;font:16px/1.65 system-ui}a{color:#12664b}header,main,footer{max-width:1050px;margin:auto;padding:1.2rem}header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd}nav{display:flex;gap:1rem;flex-wrap:wrap}.hero{padding:3.5rem 0}.hero h1{letter-spacing:-.035em;margin:.3em 0}.hero p{max-width:40rem}.guide{border-block:1px solid #c7d5cd;padding-block:1.2rem;margin-bottom:2rem}.guide p{max-width:70ch}h2{font-size:1.65rem}a:focus-visible{outline:3px solid #146a4d;outline-offset:4px}@media(max-width:520px){.hero{padding:2rem 0}nav{gap:.5rem 1rem}header{align-items:flex-start}}h1{font-size:clamp(2.5rem,8vw,5rem);line-height:1.05;max-width:850px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}article{background:white;border:1px solid #ddd;border-radius:10px;padding:1.2rem}.muted{color:#59645e}.notice{background:#fff0ca;padding:1rem}pre{overflow:auto;background:#19231e;color:white;padding:1rem}footer{border-top:1px solid #ddd;margin-top:3rem}"
 
 
 def render(
@@ -70,7 +70,8 @@ def render(
     pages = {
         "index.html": shell(
             "OAMD",
-            '<section class="hero"><p>Open Autonomous Mathematical Discovery</p><h1>Discover. Verify. Release. Repeat.</h1><p>Mathematical research records with explicit evidence and limitations.</p><a href="/research.html">Explore research →</a></section>'
+            '<section class="hero"><p>Open Autonomous Mathematical Discovery</p><h1>Discover. Verify. Release. Repeat.</h1><p>Explore mathematical research notes, inspect the Lean proofs and download the evidence for each result.</p><a href="/research.html">Explore research →</a></section>'
+            + '<section class="guide"><h2>Reading the collection</h2><p>Each note pairs a derivation with a precise theorem statement. The verification report records which statements Lean checked. Novelty is assessed separately.</p><p><a href="/methodology.html">How we check a result</a> · <a href="/catalogue.json">JSON catalogue</a> · <a href="/rss.xml">RSS</a></p></section>'
             + (
                 '<div class="grid">' + "".join(map(card, rows[:6])) + "</div>"
                 if rows
@@ -147,10 +148,16 @@ def render(
             "novelty_assessment.md",
             "AI_DISCLOSURE.md",
             "lean/Main.lean",
+            "lean/lean-toolchain",
+            "lean/lakefile.toml",
+            "verification/build.log",
+            "verification/axioms.log",
             "verification/report.json",
             "CITATION.cff",
             "metadata.json",
         )
+        if i.get("status") == "verified":
+            links += ("lean/lake-manifest.json",)
         linkhtml = " · ".join(f'<a href="/{base}/{quote(x, safe="/")}">{esc(x)}</a>' for x in links)
         metadata = (
             "id",
@@ -175,7 +182,7 @@ def render(
             + "</dl>"
         )
         if repo_url:
-            linkhtml += f' · <a href="{repo_url}/tree/gh-pages/{base}">GitHub source</a> · <a href="{repo_url}/issues/new">Report a correction</a> · <a href="{repo_url}/releases">Revisions</a>'
+            linkhtml += f' · <a href="{repo_url}/tree/main/{base}">GitHub source</a> · <a href="{repo_url}/issues/new">Report a correction</a> · <a href="{repo_url}/releases">Revisions</a>'
         math = f"<pre>{esc(i.get('lean_statement'))}</pre>" if i.get("lean_statement") else ""
         if i.get("math_tex") and re.fullmatch(r"[0-9a-z+^= (),/\\-]+", i["math_tex"]):
             math += (

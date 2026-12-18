@@ -46,3 +46,27 @@ class QualificationTests(TestCase):
         self.assertIn("positivity", formal.canonical(item))
         with self.assertRaises(ValueError):
             formal.correspondence(dict(item, statement=item["statement"].replace(">=", ">= 1 + ")))
+
+    def test_waiting_job_does_not_starve_another(self):
+        from oamd import reasoning
+
+        with TemporaryDirectory() as tmp:
+            db = state.connect(Path(tmp) / "test.sqlite")
+            self.addCleanup(db.close)
+            cfg = dict(mode="research", max_failures=2, max_repairs=1, publish=False)
+            for key in ("busy", "free"):
+                state.checkpoint(db, key, "DISCOVERED", {"lead": {"score": 1}})
+            reasoning.enqueue(db, "busy", "screen", "Review the first")
+            with patch.object(orchestrator, "qualified", return_value=True):
+                with self.assertRaises(reasoning.BudgetError):
+                    orchestrator.cycle(db, cfg, Path(tmp))
+                self.assertEqual({r["job"] for r in reasoning.pending(db)}, {"busy", "free"})
+                self.assertEqual(orchestrator.cycle(db, cfg, Path(tmp)), {"waiting": 2})
+
+    def test_search_fails_closed(self):
+        with TemporaryDirectory() as tmp:
+            with patch.object(formal, "run", side_effect=FileNotFoundError("offline")):
+                with self.assertRaises(RuntimeError):
+                    orchestrator.path_investigation(Path(tmp))
+            self.assertFalse((Path(tmp) / "site").exists())
+            self.assertIn("blocked", (Path(tmp) / "research/PATH-01/search.json").read_text())
