@@ -66,3 +66,11 @@ takes a sealed archive, a trusted plan and a separately prepared Lean
 check. It produces a private, reproducible page with new evidence.
 It does not enqueue a publication. If the audit fails, preserve the
 original evidence, correct the underlying issue and review the new inputs.
+
+For a batch of reviewed archives, use [durable study replays](docs/studies.md#resume-a-batch-of-reviewed-studies).
+Run `bin/oamd study-list` before taking new work. Submit each reviewed
+revision with `study-enqueue`, then use `study-next` to verify one.
+For readers, lead with the precise result and its full derivation.
+Link to the formal statement, its hypotheses, reusable source and
+evidence. Include a PDF as a reading copy. Give each result a stable
+identity and revision history so later proofs can cite a fixed version.

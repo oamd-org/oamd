@@ -92,6 +92,7 @@ def unique_pairs(items):
 
 
 def validate(raw, archive, audit):
+    require(0 < len(raw) <= 64 * 1024 and 0 < len(audit) <= 128 * 1024, "bad input size")
     plan = json.loads(raw, object_pairs_hook=unique_pairs)
     fields = {"title", "summary", "id", "domain", "archive_sha256", "audit_sha256",
               "paper", "mapping", "review", "prior_work", "targets"}
@@ -192,10 +193,18 @@ require independent inspection. Novelty and significance remain open.</p>
 </main><footer>Open Autonomous Mathematical Discovery</footer></html>""".encode()
 
 
-def study(plan_path, archive_path, audit_path, root):
+def inputs(plan_path, archive_path, audit_path):
     raw = read_file(plan_path, 64 * 1024)
     archive = read_file(archive_path, MAX_ARCHIVE)
     audit = read_file(audit_path, 128 * 1024)
+    return raw, archive, audit
+
+
+def study(plan_path, archive_path, audit_path, root):
+    return study_bytes(*inputs(plan_path, archive_path, audit_path), root)
+
+
+def study_bytes(raw, archive, audit, root):
     plan, files = validate(raw, archive, audit)
     main = files["lean/Main.lean"]
     axioms, log = verify(main, audit, plan["targets"])

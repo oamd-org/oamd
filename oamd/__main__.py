@@ -43,8 +43,9 @@ def backup(db, folder):
         db.backup(copy)
     finally:
         copy.close()
-    if (folder / "research").exists():
-        shutil.copytree(folder / "research", dest / "research")
+    for name in ("research", "studies"):
+        if (folder / name).exists():
+            shutil.copytree(folder / name, dest / name, symlinks=True)
     return dict(backup=str(dest))
 
 
@@ -79,6 +80,9 @@ def main():
             "doctor",
             "shadow",
             "recheck-study",
+            "study-enqueue",
+            "study-next",
+            "study-list",
             "benchmark",
             "empty-site",
             "status",
@@ -123,6 +127,10 @@ def main():
         parser.error("missing --model")
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
+    if args.command.startswith("study-") and args.dry_run:
+        parser.error("study commands cannot use --dry-run")
+    if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
+        parser.error("study-enqueue needs --plan, --archive and --audit")
     if args.command == "recheck-study":
         from .study import study
 
@@ -162,6 +170,15 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = state.connect(folder / "oamd.sqlite")
         try:
+            if args.command.startswith("study-"):
+                from . import study, study_queue
+
+                study_queue.setup(db)
+                if args.command == "study-list":
+                    return study_queue.listing(db)
+                if args.command == "study-enqueue":
+                    return study_queue.submit(db, *study.inputs(args.plan, args.archive, args.audit))
+                return study_queue.run_one(db, folder / "studies")
             if args.command == "retry-delivery":
                 return state.retry_delivery(db, args.id)
             if args.command == "archive-lead":
@@ -231,7 +248,10 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print(json.dumps(main(), indent=2))
+        result = main()
+        print(json.dumps(result, indent=2))
+        if isinstance(result, dict) and result.get("state") == "FAILED":
+            sys.exit(1)
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error) as exc:
         print(
             type(exc).__name__,

@@ -112,3 +112,92 @@ class Study(unittest.TestCase):
             (page / "Main.lean").write_text("changed")
             with self.assertRaisesRegex(ValueError, "preview changed"):
                 self.run_study()
+
+    def queue(self):
+        from oamd import state, study_queue
+
+        db = state.connect(self.root / "oamd.sqlite")
+        self.addCleanup(db.close)
+        study_queue.setup(db)
+        return db, study_queue
+
+    def test_durable_deduplication_and_backup(self):
+        from oamd import state
+        from oamd.__main__ import backup
+
+        db, queue = self.queue()
+        package = self.package()
+        row = queue.submit(db, *package)
+        self.assertEqual(row, queue.submit(db, *package))
+        db.close()
+        db = state.connect(self.root / "oamd.sqlite")
+        self.addCleanup(db.close)
+        with patch.object(s, "verify", return_value=({"bound": []}, b"mock log")) as run:
+            checked = queue.run_one(db, self.root / "studies")
+            self.assertEqual(checked["state"], "CHECKED")
+            self.assertEqual(queue.submit(db, *package), checked)
+            self.assertEqual(queue.run_one(db, self.root)["state"], "IDLE")
+            run.assert_called_once()
+        self.assertNotIn(str(self.root), json.dumps(checked))
+        dest = Path(backup(db, self.root)["backup"])
+        copy = state.connect(dest / "oamd.sqlite")
+        self.addCleanup(copy.close)
+        self.assertEqual(queue.listing(copy), [checked])
+        path = dest / "studies" / checked["result"]["evidence"]
+        self.assertEqual((path / "study.zip").read_bytes(), package[1])
+        for table in ("jobs", "releases", "identifiers"):
+            self.assertEqual(copy.execute("SELECT count(*) FROM " + table).fetchone()[0], 0)
+
+    def test_recovery_is_bounded_and_advances(self):
+        db, queue = self.queue()
+        queue.submit(db, *self.package())
+        self.plan["title"] = "Revised"
+        queue.submit(db, *self.package())
+        for attempt in [1, 2]:
+            with patch.object(s, "verify", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                queue.run_one(db, self.root)
+            rows = queue.listing(db)
+            self.assertEqual((rows[0]["state"], rows[0]["attempts"]), ("RUNNING", attempt))
+            self.assertEqual(rows[1]["attempts"], 0)
+        with patch.object(s, "verify", return_value=({"bound": []}, b"log")):
+            self.assertEqual(queue.run_one(db, self.root)["state"], "CHECKED")
+        self.assertEqual(queue.listing(db)[0]["message"], "interrupted_twice")
+
+    def test_tamper_and_failures_are_terminal(self):
+        db, queue = self.queue()
+        raw, archive, audit = self.package()
+        with self.assertRaises(ValueError):
+            queue.submit(db, raw, archive, audit + b"changed")
+        self.assertEqual(queue.listing(db), [])
+        queue.submit(db, raw, archive, audit)
+        db.execute("UPDATE study_queue SET archive=?", (b"changed",))
+        with patch.object(s, "verify") as run:
+            self.assertEqual(queue.run_one(db, self.root)["message"], "integrity_failure")
+            run.assert_not_called()
+        self.plan["title"] = "Revision"
+        queue.submit(db, *self.package())
+        with patch.object(s, "verify", side_effect=RuntimeError("private content")):
+            self.assertEqual(queue.run_one(db, self.root)["state"], "FAILED")
+        self.assertNotIn("private content", json.dumps(queue.listing(db)))
+        self.assertEqual(queue.run_one(db, self.root)["state"], "IDLE")
+
+    def test_interrupted_recheck_survives_restart(self):
+        from oamd import state
+
+        db, queue = self.queue()
+        queue.submit(db, *self.package())
+        with patch.object(s, "verify", side_effect=SystemExit), self.assertRaises(SystemExit):
+            queue.run_one(db, self.root)
+        db.close()
+        db = state.connect(self.root / "oamd.sqlite")
+        self.addCleanup(db.close)
+        with patch.object(s, "verify", return_value=({"bound": []}, b"log")):
+            row = queue.run_one(db, self.root)
+        self.assertEqual((row["state"], row["attempts"]), ("CHECKED", 2))
+
+    def test_last_exhausted_job_reports_failure(self):
+        db, queue = self.queue()
+        queue.submit(db, *self.package())
+        db.execute("UPDATE study_queue SET state='RUNNING', attempts=2")
+        self.assertEqual(queue.run_one(db, self.root)["message"], "interrupted_twice")
+        self.assertEqual(queue.run_one(db, self.root)["state"], "IDLE")

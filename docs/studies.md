@@ -86,3 +86,42 @@ for publication. The input screen may reject unsupported declarations
 even in comments. Retain sandbox isolation for every generated input.
 The report concerns the named declarations relative to the pinned Lean
 kernel and library. It establishes neither human review nor novelty.
+
+## Resume a batch of reviewed studies
+
+Use this option for durable, local rechecks. Point OAMD_DATA at the
+private directory used by this installation. Keep it separate from any
+static website. Submit a plan, sealed archive and independent audit for
+each study. You can then delete the staging copies without losing the
+inputs to the recheck.
+
+```sh
+bin/oamd study-enqueue --plan /path/plan.json --archive /path/study.zip --audit /path/Audit.lean
+bin/oamd study-list
+bin/oamd study-next
+bin/oamd backup
+```
+
+The controller validates all three inputs and stores their bytes in
+SQLite. An exact duplicate returns the original record. A revised plan
+or archive with updated digests creates another record, even under the
+same study name. The queue digest covers the name and all three inputs
+with explicit lengths. The archive and audit digests in the plan refer
+to the individual files.
+
+Each study-next call runs one isolated replay. It holds the local writer
+lock through the check. A second writer must try later. After an
+interruption the next call resumes the unfinished record by repeating
+the replay once. A second interruption marks it FAILED and advances
+to other work. A normal failure is terminal. Use the one-off command
+above in a secure workspace to diagnose it. Preserve failed inputs and
+review any revision before submitting again.
+
+CHECKED means a private replay succeeded. For the checked record, open
+`$OAMD_DATA/studies/<result.evidence>/index.html` and verify SHA256SUMS
+against the files there. A listing is a historical receipt. Use the
+one-off check for fresh evidence. IDLE means no unfinished records
+remain. Inspect study-list for failures. The queue cannot assign public
+IDs, update the release catalogue or certify originality. The backup
+command includes the database and evidence directories. Preserve the
+entire backup when moving the controller to another machine.
