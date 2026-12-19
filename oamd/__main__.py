@@ -131,6 +131,10 @@ def main():
         parser.error("study commands cannot use --dry-run")
     if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
         parser.error("study-enqueue needs --plan, --archive and --audit")
+    if args.command == "study-list":
+        from . import study_queue
+
+        return study_queue.snapshot(folder / "oamd.sqlite")
     if args.command == "recheck-study":
         from .study import study
 
@@ -174,8 +178,6 @@ def main():
                 from . import study, study_queue
 
                 study_queue.setup(db)
-                if args.command == "study-list":
-                    return study_queue.listing(db)
                 if args.command == "study-enqueue":
                     return study_queue.submit(db, *study.inputs(args.plan, args.archive, args.audit))
                 return study_queue.run_one(db, folder / "studies")

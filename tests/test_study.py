@@ -121,6 +121,39 @@ class Study(unittest.TestCase):
         study_queue.setup(db)
         return db, study_queue
 
+    def test_list_during_writer_lock_and_uncommitted_update(self):
+        import fcntl
+        import os
+        import sys
+
+        from oamd import state
+        from oamd.__main__ import main
+
+        folder = self.root / "queue #? space"
+        with patch.dict(os.environ, {"OAMD_DATA": str(folder)}), patch.object(
+            sys, "argv", ["oamd", "study-list"]
+        ):
+            self.assertEqual(main(), [])
+            self.assertFalse(folder.exists())
+            folder.mkdir()
+            self.root = folder
+            path = folder / "oamd.sqlite"
+            state.connect(path).close()
+            self.assertEqual(main(), [])
+            self.assertFalse((folder / "worker.lock").exists())
+            db, queue = self.queue()
+            row = queue.submit(db, *self.package())
+            with (folder / "worker.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("UPDATE study_queue SET state='RUNNING',attempts=1")
+                self.assertEqual(main(), [row])
+                db.commit()
+                self.assertEqual(main(), [dict(row, state="RUNNING", attempts=1)])
+                with patch.object(sys, "argv", ["oamd", "study-next"]):
+                    with self.assertRaises(BlockingIOError):
+                        main()
+
     def test_durable_deduplication_and_backup(self):
         from oamd import state
         from oamd.__main__ import backup

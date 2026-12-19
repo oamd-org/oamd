@@ -1,4 +1,4 @@
-"""Private study replays. Caller holds worker.lock through the whole operation.
+"""Private study replays. Writers hold worker.lock through the whole operation.
 
 Use the controller's autocommit connection. A crash can repeat a replay after
 the evidence directory is written. Its immutable content makes this safe.
@@ -6,6 +6,7 @@ the evidence directory is written. Its immutable content makes this safe.
 
 import hashlib
 import json
+import sqlite3
 from pathlib import Path
 
 from . import study
@@ -48,6 +49,24 @@ def _summary(row):
 
 def listing(db):
     return [_summary(row) for row in db.execute(SUMMARY + " ORDER BY id")]
+
+
+def snapshot(path):
+    """List committed states while another process is replaying a study."""
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return []
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, isolation_level=None)
+    try:
+        db.execute("BEGIN")
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='study_queue'"
+        ).fetchone():
+            return []
+        return listing(db)
+    finally:
+        db.close()
 
 
 def submit(db, plan, archive, audit):

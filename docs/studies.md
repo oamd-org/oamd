@@ -1,7 +1,7 @@
 # Replay a single-module Lean study
 
 Use this private workflow when the mathematics exceeds the algebraic
-generator. A study bundles a paper and its evidence. The CLI runs Lean
+generator. A study bundles a derivation and its evidence. The CLI runs Lean
 again, constructs a fresh axiom report and renders a local reading page.
 This is a reproducibility check. Only the separate release pipeline can
 issue public identifiers or update a catalogue.
@@ -108,6 +108,11 @@ or archive with updated digests creates another record, even under the
 same study name. The queue digest covers the name and all three inputs
 with explicit lengths. The archive and audit digests in the plan refer
 to the individual files.
+
+Use study-list at any time, including during a long replay. It reads
+a committed snapshot without claiming the worker lock or creating a new
+database. RUNNING is the last recorded state. It can persist after an
+interruption and does not by itself establish that a worker is alive.
 
 Each study-next call runs one isolated replay. It holds the local writer
 lock through the check. A second writer must try later. After an
