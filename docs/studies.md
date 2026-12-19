@@ -186,3 +186,23 @@ TeX or build script is executed to render the page. Treat downloads as
 untrusted. Run again to compare a complete fresh rebuild. A changed
 existing target directory fails closed. Preserve the review inputs
 separately since this disposable preview is outside database backups.
+
+### Offline Git delivery
+
+After checking links and before installing the preview, rehearse-study
+creates two disposable local Git repositories. Git must be available
+in the worker's system path. The records branch receives the downloads
+and their SHA256SUMS. The gh-pages branch receives the same downloads,
+the generated index and stylesheet, and its own full SHA256SUMS.
+Both tags use private-study- followed by the web manifest digest.
+Only the controller's flat file set is staged. The ZIP stays opaque.
+
+The command reopens the tagged archive before creating the website,
+retries both installations and compares the committed files with the
+expected bytes. A moved tag, changed download or manifest mismatch
+stops installation. The delivery result contains the number of shared
+downloads, excluding manifests, and the digest of the records manifest.
+Git hooks, inherited Git configuration, prompts and remote protocols
+are disabled. The repositories are discarded. This checks restart from
+a completed archive in a single run. No remote upload, persistent
+deployment retry or public activation occurs.

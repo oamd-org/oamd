@@ -43,9 +43,9 @@ def _git(folder, *args):
     ).stdout
 
 
-def _read(folder, branch):
+def _read(folder, branch, tag=_TAG):
     head = _git(folder, "rev-parse", "refs/heads/" + branch).decode().strip()
-    if _git(folder, "rev-parse", "refs/tags/" + _TAG).decode().strip() != head:
+    if _git(folder, "rev-parse", "refs/tags/" + tag).decode().strip() != head:
         raise ValueError("local revision references diverged")
     files = {}
     with tarfile.open(fileobj=io.BytesIO(_git(folder, "archive", "--format=tar", head))) as archive:
@@ -55,7 +55,7 @@ def _read(folder, branch):
     return head, files
 
 
-def _install(folder, branch, files):
+def _install(folder, branch, files, tag=_TAG):
     if not folder.exists():
         folder.mkdir()
         _git(folder, "init", "--template=", "--initial-branch=" + branch)
@@ -64,9 +64,9 @@ def _install(folder, branch, files):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         _git(folder, "add", "--all")
-        _git(folder, "commit", "-m", _TAG)
-        _git(folder, "tag", _TAG)
-    head, actual = _read(folder, branch)
+        _git(folder, "commit", "-m", tag)
+        _git(folder, "tag", tag)
+    head, actual = _read(folder, branch, tag)
     if actual != files:
         raise ValueError("immutable rehearsal tag has different bytes")
     return head

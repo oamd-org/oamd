@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from . import sitecheck, study, website
+from . import delivery, sitecheck, study, website
 from .formal_verification import ALLOWED, REV, VERSION
 from .study import digest, read_file, require
 from .tree import check_tree
@@ -127,10 +127,11 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
             (stage / name).write_bytes(data)
         check_tree(stage, output)
         links = sitecheck.check_site(stage)
+        pair = delivery.rehearse(output)
         if not os.path.lexists(dest):
             stage.rename(dest)
         check_tree(dest, output)
-    return dict(preview=str(dest), links=links, evidence=dest.name,
+    return dict(preview=str(dest), links=links, evidence=dest.name, delivery=pair,
                 targets=len(plan["targets"]), declarations=len(expected), published=False,
                 release_ready=False, seal_sha256=pin, log_sha256=digest(log))
 

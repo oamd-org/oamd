@@ -19,6 +19,16 @@ class ShadowTests(unittest.TestCase):
                 shadow._install(folder, "records", {"paper/note.txt": b"other"})
             self.assertEqual(shadow._read(folder, "records"), (first, inputs))
 
+    def test_moved_tag_blocks_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "archive"
+            tag = "private-study-test"
+            inputs = {"paper.pdf": b"local test"}
+            shadow._install(folder, "records", inputs, tag)
+            shadow._git(folder, "commit", "--allow-empty", "-m", "other")
+            with self.assertRaisesRegex(ValueError, "diverged"):
+                shadow._install(folder, "records", inputs, tag)
+
     def test_shadow_rejects_missing_or_candidate_entries(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp) / "site"

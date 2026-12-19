@@ -51,6 +51,13 @@ class Rehearsal(unittest.TestCase):
         args = self.prepare()
         with patch.object(study, "verify", return_value=(self.expected, b"new log")) as verify:
             result = r.rehearse(*args)
+            pair = result["delivery"]
+            self.assertEqual(pair["tag"], "private-study-" + result["evidence"])
+            self.assertEqual(pair["shared_files"], 16)
+            for flag in ("archive_reused", "site_reused"):
+                self.assertIs(pair[flag], True)
+            for flag in ("published", "release_ready"):
+                self.assertIs(pair[flag], False)
             verify.assert_called_once_with(self.src, self.expanded, ["support", "bound"])
             self.assertEqual(result, r.rehearse(*args))
             dest = self.dest / result["evidence"]
@@ -67,6 +74,14 @@ class Rehearsal(unittest.TestCase):
             (dest / "verification.txt").write_bytes(self.log)
             with self.assertRaises(ValueError):
                 r.rehearse(*args)
+
+    def test_delivery_interruption_blocks_preview(self):
+        args = self.prepare()
+        with patch.object(study, "verify", return_value=(self.expected, b"log")), \
+             patch.object(r.delivery.shadow, "_install", side_effect=ValueError("interrupted")):
+            with self.assertRaisesRegex(ValueError, "interrupted"):
+                r.rehearse(*args)
+        self.assertEqual(list(self.dest.iterdir()), [])
 
     def test_changed_archive_with_new_checksums(self):
         args = self.prepare()
