@@ -7,6 +7,40 @@ from oamd.tree import check_tree
 
 
 class Tree(unittest.TestCase):
+    def test_nested_paths_and_substitutions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "preview"
+            base = root / "research" / "sample"
+            base.mkdir(parents=True)
+            file = base / "proof"
+            file.write_bytes(b"Lean")
+            (root / "index.html").write_bytes(b"index")
+            paths = {"research/sample/proof": b"Lean", "index.html": b"index"}
+            check_tree(root, paths)
+            for wrong in ({}, [], {"a": "b"}, {"a/b": b"x", "a": b"y"},
+                          {"a": b"y", "a/b": b"x"}, *({x: b""} for x in
+                          (None, "", "/a", "a/", "a//b", "a/.", "../b", "a\\b", "a\0"))):
+                with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                    check_tree(root, wrong)
+            extra = base / "hidden"
+            extra.mkdir()
+            with self.assertRaises(ValueError):
+                check_tree(root, paths)
+            extra.rmdir()
+            for make in (lambda: file.write_bytes(b"lean"), lambda: os.mkfifo(file),
+                         lambda: file.symlink_to(root / "index.html"),
+                         lambda: file.hardlink_to(root / "index.html")):
+                file.unlink()
+                make()
+                with self.assertRaises(ValueError):
+                    check_tree(root, paths)
+            file.unlink()
+            file.write_bytes(b"Lean")
+            moved = base.rename(Path(tmp) / "external")
+            base.symlink_to(moved)
+            with self.assertRaises(ValueError):
+                check_tree(root, paths)
+
     def test_exact_flat_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

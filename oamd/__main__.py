@@ -87,6 +87,7 @@ def main():
             "rehearsal-enqueue",
             "rehearsal-next",
             "rehearsal-list",
+            "rehearsal-catalogue",
             "benchmark",
             "empty-site",
             "status",
@@ -138,6 +139,8 @@ def main():
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
     if args.command.startswith(("study-", "rehearsal-")) and args.dry_run:
         parser.error("study commands cannot use --dry-run")
+    if args.command == "rehearsal-catalogue" and not args.plan:
+        parser.error("rehearsal-catalogue needs --plan with saved evidence pins")
     if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
         parser.error("study-enqueue needs --plan, --archive and --audit")
     if args.command == "rehearsal-enqueue" and not all((
@@ -201,6 +204,12 @@ def main():
 
                 study_queue.setup(db)
                 rehearsal_queue.setup(db)
+                if args.command == "rehearsal-catalogue":
+                    from . import preflight, study
+
+                    pins = json.loads(study.read_file(args.plan, 65536),
+                                      object_pairs_hook=study.unique_pairs)
+                    return preflight.install(db, folder, pins, ROOT / "build/private-collections")
                 if args.command == "rehearsal-enqueue":
                     extras = rehearsal.review_inputs(args.expanded, args.correspondence,
                                                      args.seal, args.seal_sha256)

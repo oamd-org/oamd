@@ -70,6 +70,12 @@ Inspect `build/dry-run/shadow/report.json` and `snapshot.json`. The temporary
 commit identifiers are local evidence only. The files remain in the preview.
 No rehearsal can create a public release or enable publication.
 
+For research outside the algebraic generator, see the
+[private study workflow](docs/studies.md#assemble-a-private-collection-after-restart).
+The rehearsal-catalogue command rebuilds a local collection from
+independently pinned rehearsals after a database restore. It includes
+the written mathematics, MathML, proofs, replay logs and provenance.
+
 The [delivery protocol](docs/delivery.md) covers separate repositories,
 revision links, persistent retries and recovery. The public CLI switch
 is disabled during development. Do not deploy benchmark files.

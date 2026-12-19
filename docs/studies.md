@@ -4,7 +4,7 @@ Use this private workflow when the mathematics exceeds the algebraic
 generator. A study bundles a derivation and its evidence. The CLI runs Lean
 again, constructs a fresh axiom report and renders a local reading page.
 This is a reproducibility check. Only the separate release pipeline can
-issue public identifiers or update a catalogue.
+issue public identifiers or update the public catalogue.
 
 ## Prepare the research archive
 
@@ -247,3 +247,40 @@ checking its manifest. A receipt describes a past run. Neither listing
 nor resubmission replays a completed job. A backup includes the database,
 the original studies and the rehearsals. Restore them together into an
 empty private directory. The rehearsal queue has no publication path.
+
+## Assemble a private collection after restart
+
+Save the study digest, external review digest and result evidence digest
+outside the database when a rehearsal succeeds. Use a JSON array with
+one object per selected revision. Each object has exactly three keys,
+`study_sha256`, `seal_sha256` and `evidence`, each a lower-case SHA-256
+digest. Get the first two from the reviewed inputs and the last from
+the completed rehearsal. Retain the trusted copy separately. Rebuilding
+pins from a suspect database defeats this check.
+
+```sh
+bin/oamd rehearsal-catalogue --plan /absolute/path/to/pins.json
+```
+
+This command requires the restored SQLite database, studies and rehearsals.
+It checks both sets of files, reconstructs each reviewed preview, verifies
+the saved declaration and replay log, and assembles a local archive and
+static mirror in disposable Git repositories. Both tags are read back
+twice. The final local directory under build/private-collections uses the
+site manifest digest. An identical rerun checks and reuses those bytes.
+Open index.html locally. No public identifiers, release transitions,
+credential use or network operations occur in this command.
+
+Select at most sixteen studies and one revision per private identifier.
+The reader expects topic tags in metadata, plain text, JSON, Markdown
+or Python control files, a single manuscript article with a heading,
+and a restricted set of structural HTML and MathML tags. It reconstructs
+the article, replacing the page wrapper and navigation. All original
+archive bytes remain available in study.zip. Treat downloads as untrusted.
+The direct links include the expanded proof check and AI correspondence
+report. The local terms and attribution records remain private.
+
+This is a check of previously recorded evidence. It runs no new Lean
+proofs. To obtain fresh verification, use the standalone replay above.
+The private catalogue makes no rights determination or originality
+claim. Production needs its own qualification and activation.

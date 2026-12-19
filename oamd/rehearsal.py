@@ -110,10 +110,19 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
     main = files["lean/Main.lean"]
     axioms, log = study.verify(main, expanded, list(expected))
     require(axioms == expected and log, "fresh proof evidence differs")
+    output = render(raw, archive, audit, expanded, correspondence, seal, pin,
+                    plan, files, expected, bindings, log)
+    return install(output, root, pin, len(plan["targets"]), len(expected), digest(log))
+
+
+def render(raw, archive, audit, expanded, correspondence, seal, pin,
+           plan, files, expected, bindings, log):
+    """Build the exact same files when recovering a pinned rehearsal after restart."""
+    main = files["lean/Main.lean"]
     report = dict(scope="private-rehearsal", published=False, release_ready=False,
                   novelty="unresolved", human_reviewed=False, peer_reviewed=False,
                   replay=True, lean=VERSION, mathlib=REV, targets=plan["targets"],
-                  axioms=axioms, log_sha256=digest(log), seal_sha256=pin, **bindings)
+                  axioms=expected, log_sha256=digest(log), seal_sha256=pin, **bindings)
     output = {
         "plan.json": raw, "study.zip": archive, "Main.lean": main, "Audit.lean": audit,
         "Expanded.lean": expanded, "correspondence.txt": correspondence, "seal.json": seal,
@@ -125,6 +134,10 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
     for key in ("mapping", "review", "prior_work"):
         output[key + ".txt"] = files[plan[key]]
     output["SHA256SUMS"] = study.manifest(output)
+    return output
+
+
+def install(output, root, pin, targets, declarations, log_sha256):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.is_symlink(), "symlink rehearsal root")
     dest = root / digest(output["SHA256SUMS"])
@@ -140,8 +153,8 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
             stage.rename(dest)
         check_tree(dest, output)
     return dict(preview=str(dest), links=links, evidence=dest.name, delivery=pair,
-                targets=len(plan["targets"]), declarations=len(expected), published=False,
-                release_ready=False, seal_sha256=pin, log_sha256=digest(log))
+                targets=targets, declarations=declarations, published=False,
+                release_ready=False, seal_sha256=pin, log_sha256=log_sha256)
 
 
 def review_inputs(expanded, correspondence, seal, pin):

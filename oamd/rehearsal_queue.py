@@ -109,6 +109,10 @@ def _receipt(root, inputs, result):
              files["Expanded.lean"], files["correspondence.txt"], files["seal.json"]) ==
             (raw, archive, audit, expanded, note, seal), "wrong rehearsal input")
     pair = result["delivery"]
+    require(set(pair) == {"mode", "tag", "shared_files", "records_manifest", "archive_reused",
+                          "site_reused", "published", "release_ready"}
+            and all(type(n) is int for n in (result["targets"], result["declarations"],
+                                              pair["shared_files"])), "invalid delivery receipt")
     records = {k: v for k, v in files.items() if k not in ("index.html", "style.css")}
     approved = rehearsal.record(seal)
     require(report["scope"] == "private-rehearsal" and report["replay"] is True
@@ -126,6 +130,29 @@ def _receipt(root, inputs, result):
             and pair["shared_files"] == len(records), "incomplete rehearsal")
     return {k: result[k] for k in ("evidence", "delivery", "targets", "declarations",
                                    "log_sha256", "published", "release_ready")}
+
+
+def recover(db, folder, parent, pin, evidence):
+    """Recover reviewed source and evidence from independent pins under the writer lock."""
+    row = db.execute("""SELECT expanded,correspondence,seal,binding,result
+        FROM rehearsal_queue WHERE study_sha256=? AND pin=? AND state='REHEARSED'""",
+                     (parent, pin)).fetchone()
+    require(row, "no matching completed rehearsal")
+    expanded, note, seal, binding, encoded = row
+    inputs, actual = _prepare(db, folder, parent, expanded, note, seal, pin)
+    result = json.loads(encoded, object_pairs_hook=study.unique_pairs)
+    root = folder / "rehearsals"
+    require(not root.is_symlink() and actual == binding and result["evidence"] == evidence,
+            "changed rehearsal binding")
+    saved = _receipt(root, inputs, dict(result, seal_sha256=pin))
+    require(result == saved, "unexpected receipt fields")
+    plan, files, expected, bindings = rehearsal.prepare(*inputs)
+    data = load_verified(root / evidence, evidence, FULL)
+    log = data["verification.txt"]
+    rebuilt = rehearsal.render(*inputs, plan, files, expected, bindings, log)
+    require(digest(rebuilt.pop("SHA256SUMS")) == evidence and rebuilt == data,
+            "stored preview differs from reviewed input")
+    return plan, files, data
 
 
 def run_one(db, folder):
