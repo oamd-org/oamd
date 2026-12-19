@@ -11,7 +11,7 @@ if ! command -v elan >/dev/null; then
      dpkg-deb --extract ./elan_*.deb .)
 fi
 cd lean
-elan toolchain install "$(cat lean-toolchain)"
+elan run --install "$(cat lean-toolchain)" lean --version
 if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$(cat lean-toolchain)" lake update; fi
 # Fetch reviewed module names only. Never evaluate a submission to discover imports.
 elan run "$(cat lean-toolchain)" lake exe cache get \
