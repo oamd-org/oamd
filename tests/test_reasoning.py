@@ -33,7 +33,7 @@ class MailboxTests(unittest.TestCase):
         self.queue("code", "code")
         first = r.claim(self.db, "research", 0)
         with self.assertRaises(r.BudgetError):
-            r.claim(self.db, "code", r.LEASE)
+            r.claim(self.db, "research", r.LEASE)
         with self.assertRaises(r.BudgetError):
             r.recover(self.db, first["ticket"], r.LEASE - 1)
         r.recover(self.db, first["ticket"], r.LEASE)
@@ -44,7 +44,7 @@ class MailboxTests(unittest.TestCase):
         for _ in range(3):
             next_task = r.claim(self.db, "research", r.LEASE)
             r.complete(self.db, next_task["ticket"], "a different model", "answer")
-        code = r.claim(self.db, "code", r.LEASE)
+        code = r.claim(self.db, "research", r.LEASE)
         self.assertEqual(code["role"], "code")
         r.complete(self.db, code["ticket"], "local-coder", "answer")
         self.assertIsNone(r.stats(self.db)["input_tokens"])
@@ -113,7 +113,7 @@ class MailboxTests(unittest.TestCase):
 
     def test_completed_reply_rejects_changed_or_corrupt_inputs(self):
         req = r.enqueue(self.db, "j2", "code", "p2")
-        t = r.claim(self.db, "code", now=0)["ticket"]
+        t = r.claim(self.db, "research", now=0)["ticket"]
         r.complete(self.db, t, "local-coder", "answer")
         self.assertEqual(
             r.completed_reply(self.db, "j2", "code", "p2"),
@@ -132,6 +132,15 @@ class MailboxTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             r.completed_reply(self.db, "j2", "code", "p2")
+
+
+    def test_existing_assignment_is_not_silently_reassigned(self):
+        self.queue("prior", "code")
+        self.db.execute("UPDATE reasoning_mailbox SET provider='code'")
+        with self.assertRaisesRegex(r.BudgetError, "Restore"):
+            r.check_pending_routes(self.db)
+        self.assertEqual(r.pending(self.db)[0]["provider"], "code")
+        self.assertIsNone(r.pending(self.db)[0]["ticket"])
 
 
 if __name__ == "__main__":

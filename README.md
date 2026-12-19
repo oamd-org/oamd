@@ -7,7 +7,21 @@ algebraic pipeline and [independent replay of reviewed Lean projects](docs/studi
 The publication switch is disabled during development. See the
 [mathematical protocol](docs/methodology.md).
 
-## Start locally
+## Start with one AI account
+
+Open this repository in your coding agent and tell it what you want to study.
+
+> Act as my principal investigator. Set up OAMD using this account, verify
+> the examples and investigate a small problem in mathematical optimisation.
+> Keep the work private and tell me what you established.
+
+The agent follows [START.md](START.md), runs the tools and maintains the
+research record. One account covers all roles by default. Independent
+review requires a separate context. If your agent cannot provide one,
+keep the result pending review. You can add a reviewer or a coding
+worker later by [discussing it with your PI or editing a file](docs/agents.md).
+
+## Local setup reference
 
 Use Python 3.12+ and uv. Run `uv sync --locked`, then `bin/oamd doctor`,
 `.venv/bin/python -m unittest discover` and `bin/oamd cycle --dry-run`. Open
@@ -27,20 +41,22 @@ fresh temporary directory in tests. A minimal manual exchange follows.
 bin/oamd models
 bin/oamd enqueue --job INV-1 --role review < question.txt
 bin/oamd pending
-bin/oamd claim --provider research
+bin/oamd claim
 bin/oamd complete --ticket TICKET --model YOUR_MODEL < answer.txt
 bin/oamd status
 ```
 
 A claim reserves a single task. Pass the returned ticket exactly and use
-the actual model identifier. The default route for screening, derivation
-and review is `research`. Implementation uses `code`. Give reviewers a
+the actual model identifier. The single default route `research` handles
+screening, derivation, review and coding. Give reviewers a
 fresh context and follow the task's requested reply format. Rerun the
 cycle to consume the reply. If a worker is interrupted, inspect the
 ticket before recovery. Use `recover --ticket TICKET` after its lease
 expires and only when the previous worker has stopped.
 
-To use other route names point OAMD_WORKERS at a TOML file like this one.
+To delegate, save the following example as `workers.toml` in the data
+directory or set OAMD_WORKERS to the path of an alternative file.
+For multiple routes, name the queue explicitly, e.g. `bin/oamd claim --provider referee`.
 Keep the same mapping while jobs are in progress. A permitted model list
 for a route is optional. A trailing asterisk permits a model prefix.
 

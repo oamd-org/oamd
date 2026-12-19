@@ -12,7 +12,7 @@ INPUT_BYTES = 24_000
 OUTPUT_TOKEN_TARGET = 2_000
 LEASE = 6 * 3600
 WINDOW = 24 * 3600
-DEFAULT_ROUTES = dict(screen="research", derive="research", review="research", code="code")
+DEFAULT_ROUTES = dict.fromkeys(("screen", "derive", "review", "code"), "research")
 ROUTES = DEFAULT_ROUTES.copy()
 MODELS = {}
 
@@ -41,6 +41,20 @@ def configure(path):
     ROUTES.update(routes)
     MODELS.clear()
     MODELS.update(rules)
+
+
+def check_pending_routes(db):
+    """Never silently redirect an existing assignment when settings change."""
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reasoning_mailbox'"
+    ).fetchone():
+        return
+    for role, provider in db.execute(
+        "SELECT DISTINCT role,provider FROM reasoning_mailbox WHERE reply IS NULL"
+    ):
+        if role not in ROUTES or ROUTES[role] != provider:
+            raise BudgetError("pending assignment uses a different route. Restore the previous "
+                              "workers.toml and finish outstanding assignments before switching")
 
 
 def check_model(provider, model):
@@ -296,4 +310,6 @@ def stats(db):
 
 
 def models():
-    return dict(routes=ROUTES.copy(), models=MODELS.copy())
+    providers = set(ROUTES.values())
+    return dict(routes=ROUTES.copy(), models=MODELS.copy(),
+                mode="solo" if len(providers) == 1 else "delegated")

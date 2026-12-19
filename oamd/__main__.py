@@ -72,7 +72,16 @@ def revise(db, identifier, kind, reason):
 def main():
     os.umask(0o077)
     workers = os.getenv("OAMD_WORKERS")
-    reasoning.configure(Path(workers) if workers else None)
+    folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
+    local = folder / "workers.toml"
+    settings = Path(workers).expanduser() if workers else None
+    if settings is None and os.path.lexists(local):
+        settings = local
+    try:
+        reasoning.configure(settings)
+    except (OSError, ValueError) as error:
+        raise RuntimeError("Invalid or unreadable worker configuration. Check "
+                           "OAMD_WORKERS or the data directory's workers.toml.") from error
     parser = argparse.ArgumentParser(description="OAMD research controller")
     parser.add_argument(
         "command",
@@ -130,13 +139,15 @@ def main():
     if args.command == "enqueue" and not (args.job and args.role):
         parser.error("enqueue needs --job and --role")
     if args.command == "claim" and not args.provider:
-        parser.error("claim needs --provider")
+        providers = set(reasoning.ROUTES.values())
+        if len(providers) != 1:
+            parser.error("claim needs --provider when multiple routes are configured")
+        args.provider = next(iter(providers))
     if args.command in {"complete", "recover"} and not args.ticket:
         parser.error("missing --ticket")
     if args.command == "complete" and not args.model:
         parser.error("missing --model")
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
-    folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
     if args.command.startswith(("study-", "rehearsal-")) and args.dry_run:
         parser.error("study commands cannot use --dry-run")
     if args.command == "rehearsal-catalogue" and not args.plan:
@@ -184,7 +195,8 @@ def main():
         check_site(site)
         return dict(path=str(site))
     if args.command == "models":
-        return reasoning.models()
+        origin = "OAMD_WORKERS" if workers else "workers.toml" if settings else "default"
+        return dict(reasoning.models(), source=origin)
     if args.command == "status" and not (folder / "oamd.sqlite").exists():
         return dict(
             initialized=False,
@@ -199,6 +211,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = state.connect(folder / "oamd.sqlite")
         try:
+            if args.command in {"enqueue", "claim", "complete", "cycle"}:
+                reasoning.check_pending_routes(db)
             if args.command.startswith("rehearsal-"):
                 from . import rehearsal, rehearsal_queue, study_queue
 
