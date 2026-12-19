@@ -21,6 +21,9 @@ review requires a separate context. If your agent cannot provide one,
 keep the result pending review. You can add a reviewer or a coding
 worker later by [discussing it with your PI or editing a file](docs/agents.md).
 
+Try the [worked reproduction](docs/first-result.md) to see a scalar
+control example, its exact proof and the failure checks.
+
 ## Local setup reference
 
 Use Python 3.12+ and uv. Run `uv sync --locked`, then `bin/oamd doctor`,

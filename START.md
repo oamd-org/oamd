@@ -32,6 +32,8 @@ bin/oamd cycle --dry-run
 ```
 
 Inspect the five reproduction reports in build/dry-run/research.
+Use [the worked example](docs/first-result.md) to walk a new user
+through the first statement, proof and limits of the check.
 A missing proof tool or isolation service leaves the work unverified.
 Use the provisioner and [qualification steps](README.md) on a supported
 host. Never run generated source directly on your host. The existing
