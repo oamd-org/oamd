@@ -22,7 +22,9 @@ keep the result pending review. You can add a reviewer or a coding
 worker later by [discussing it with your PI or editing a file](docs/agents.md).
 
 Try the [worked reproduction](docs/first-result.md) to see a scalar
-control example, its exact proof and the failure checks.
+control example, its exact proof and the failure checks. See the
+[contribution guide](CONTRIBUTING.md) to report a problem or propose
+a change. Private use requires no submission.
 
 ## Local setup reference
 
@@ -31,7 +33,13 @@ Use Python 3.12+ and uv. Run `uv sync --locked`, then `bin/oamd doctor`,
 `build/dry-run/site/index.html`. A blocked Lean check leaves a draft.
 The provisioner `bin/bootstrap` targets Ubuntu with an accessible signed
 package index, network access and functioning unprivileged namespaces.
-Lean and Mathlib are pinned in lean/. Retain the first resolved Lake manifest.
+The proof runner also needs Git, Bubblewrap, prlimit and a user systemd
+session. Run `bin/bootstrap` from the checkout to install the pinned Lean
+toolchain and fetch the selected Mathlib modules for the examples and
+study replays. It can also extend an older installation. Keep the committed
+Lake manifest. If a different study needs more modules, review their names
+and fetch them from the trusted checkout before running an isolated check.
+Never run dependency setup from a submitted archive.
 
 ## Connect your AI
 
