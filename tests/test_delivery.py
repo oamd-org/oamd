@@ -140,6 +140,8 @@ class DeliveryTests(unittest.TestCase):
         for name in ("index.html", "style.css"):
             rec = _records({"ok.txt": b"ok", name: b"web"})
             pages = _pages(rec)
+            # Identical bytes must still fail solely because of the reserved name.
+            pages[name] = rec[name]
             with self.subTest(name=name), self.assertRaises(ValueError):
                 compare(rec, pages)
 
