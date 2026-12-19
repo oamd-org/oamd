@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 _ALLOWED_TAGS = frozenset(
     "article h1 h2 h3 p ol ul li em strong code table tbody thead tr th td "
     "math mi mn mo mfrac mrow msqrt mspace msub msup msubsup munder mtext "
-    "mtable mtr mtd".split()
+    "mtable mtr mtd mstyle".split()
 )
 _ALLOWED_ATTRS = frozenset(
     "class display fence form mathvariant maxsize minsize stretchy width "
@@ -73,6 +73,16 @@ class _ArticleParser(HTMLParser):
 
         if tag == "article":
             raise ValueError("nested article")
+        if tag == "a":
+            # Keep the citation label as plain text in the offline mirror.
+            if ("a" in self.stack or len(attrs) != 1 or attrs[0][0] != "href"
+                    or not re.fullmatch(r"https://[A-Za-z0-9.-]+/[A-Za-z0-9._/#=-]+",
+                                        attrs[0][1] or "")):
+                raise ValueError("invalid citation")
+            self.stack.append(tag)
+            return
+        if tag == "mstyle" and "math" not in self.stack:
+            raise ValueError("mstyle outside math")
         if tag not in _ALLOWED_TAGS:
             raise ValueError("disallowed tag")
 
@@ -97,6 +107,9 @@ class _ArticleParser(HTMLParser):
                 raise ValueError("unexpected closing article")
             return
 
+        if tag == "a" and self.stack and self.stack[-1] == tag:
+            self.stack.pop()
+            return
         if tag not in _ALLOWED_TAGS:
             raise ValueError("disallowed closing tag")
 

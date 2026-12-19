@@ -133,11 +133,30 @@ class Preflight(unittest.TestCase):
 
 
 class Rendering(unittest.TestCase):
+    def test_supplemental_audit_matches_replay(self):
+        names = {"support": ["propext"], "bound": []}
+        files = {"tests/Names.lean": b"import Main\n#print axioms support\n#print axioms bound\n",
+                 "tests/axioms.log": LOG.split(b"Names.lean\n")[1].split(b"\nexit")[0]}
+        preflight.check_controls(list(files), files, names)
+        for path in files:
+            for data in ({path: files[path]}, {**files, path: files[path] + b"extra"},
+                         {**files, "tests/other." + path.split(".")[-1]: b"other"}):
+                with self.subTest(paths=list(data)), self.assertRaises(ValueError):
+                    preflight.check_controls(list(data), data, names)
+
+    def test_offline_citation_and_math(self):
+        body = b'<article><h1>A</h1><a href="https://example.org/p#page=2">Source</a>'
+        math = b'<math><mstyle displaystyle="false"><mi>x</mi></mstyle></math></article>'
+        self.assertEqual(article(body + math), b"<article><h1>A</h1>Source" + math)
+
     def test_hostile_markup(self):
         for body in ('<script>bad</script>', '<p onclick="x">t</p>', '<style>bad</style>',
                      '<p class="x" class="y">hi</p>', '<mspace width="url(x)" />',
                      '<math xmlns="evil"></math>', '<article></article>', '<p>',
-                     '<!-- bad -->', '<a href="file:///etc">bad</a>', '<mi/>'):
+                     '<!-- bad -->', '<a href="file:///etc">bad</a>', '<mi/>',
+                     '<a href="javascript:alert(1)">text</a>', '<mstyle>x</mstyle>',
+                     '<math><mstyle onclick="run">x</mstyle></math>',
+                     '<a href="https://example.org/p" onclick="run">text</a>'):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 article(f"<article><h1>Title</h1>{body}</article>".encode())
         for bad in (b"", b"<article><h1> </h1></article>", b"<article></article>", b"<article><h1>x</h1></article>"*2):

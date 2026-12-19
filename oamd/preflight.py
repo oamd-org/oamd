@@ -53,10 +53,24 @@ def check_log(data):
     names = report["axioms"]
     require(study.audited(list(names), parts[2].split("\n", 1)[1]) == names,
             "recorded declarations differ from replay")
+    return names
+
+
+def check_controls(paths, files, names):
+    audit = {"tests/Names.lean", "tests/axioms.log"}
+    if audit.intersection(paths):
+        require(audit.issubset(paths), "incomplete supplemental audit")
+        commands = "import Main\n" + "".join(f"#print axioms {n}\n" for n in names)
+        require(files["tests/Names.lean"] == commands.encode(), "wrong audit source")
+        require(study.audited(list(names), files["tests/axioms.log"].decode()) == names,
+                "wrong supplemental audit results")
+    for name in set(paths) - audit:
+        require(re.fullmatch(r"tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:py|md|txt|json)", name),
+                "unsupported control path")
 
 
 def project(plan, files, data, pins):
-    check_log(data)
+    names = check_log(data)
     meta = rehearsal.record(files["metadata.json"])
     key, title, tags = plan["id"], plan["title"], meta.get("tags")
     require(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,79}", key)
@@ -64,9 +78,7 @@ def project(plan, files, data, pins):
     require(isinstance(tags, list) and 1 <= len(tags) <= 32
             and all(type(t) is str and re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", t) for t in tags)
             and len(set(tags)) == len(tags), "invalid topic tags")
-    for name in meta["tests"]:
-        require(re.fullmatch(r"tests/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:py|md|txt|json)", name),
-                "unsupported control path")
+    check_controls(meta["tests"], files, names)
     terms = files["LICENSE"].decode().strip()
     require(terms and files["AI_DISCLOSURE.md"].decode().strip()
             and files["CITATION.cff"].decode().strip(), "missing provenance")
