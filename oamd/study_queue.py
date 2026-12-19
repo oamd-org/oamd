@@ -51,7 +51,7 @@ def listing(db):
     return [_summary(row) for row in db.execute(SUMMARY + " ORDER BY id")]
 
 
-def snapshot(path):
+def snapshot(path, *, rehearsals=False):
     """List committed states while another process is replaying a study."""
     try:
         path.stat()
@@ -60,6 +60,13 @@ def snapshot(path):
     db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, isolation_level=None)
     try:
         db.execute("BEGIN")
+        if rehearsals:
+            from . import rehearsal_queue
+            if not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='rehearsal_queue'"
+            ).fetchone():
+                return []
+            return rehearsal_queue.listing(db)
         if not db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='study_queue'"
         ).fetchone():

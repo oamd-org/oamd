@@ -78,7 +78,8 @@ def package(plan, files, audit):
     return history(files, plan["targets"], source, digest(audit))
 
 
-def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
+def prepare(raw, archive, audit, expanded, correspondence, seal, pin):
+    """Validate all review bindings before accepting work and again before running it."""
     require(digest(seal) == pin, "wrong external review digest")
     review = record(seal)
     plan, files = study.validate(raw, archive, audit)
@@ -100,6 +101,13 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
     for name in plan["targets"]:
         require(re.search(r"(?<![\w.])" + re.escape(name) + r"(?![\w.'])", expanded.decode()),
                 "target absent from expanded audit")
+    return plan, files, expected, bindings
+
+
+def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
+    plan, files, expected, bindings = prepare(
+        raw, archive, audit, expanded, correspondence, seal, pin)
+    main = files["lean/Main.lean"]
     axioms, log = study.verify(main, expanded, list(expected))
     require(axioms == expected and log, "fresh proof evidence differs")
     report = dict(scope="private-rehearsal", published=False, release_ready=False,
@@ -136,6 +144,11 @@ def rehearse(raw, archive, audit, expanded, correspondence, seal, pin, root):
                 release_ready=False, seal_sha256=pin, log_sha256=digest(log))
 
 
+def review_inputs(expanded, correspondence, seal, pin):
+    return (read_file(expanded, 128 * 1024), read_file(correspondence, 128 * 1024),
+            read_file(seal, 64 * 1024), pin)
+
+
 def run(plan, archive, audit, expanded, correspondence, seal, pin, root):
-    return rehearse(*study.inputs(plan, archive, audit), read_file(expanded, 128 * 1024),
-                    read_file(correspondence, 128 * 1024), read_file(seal, 64 * 1024), pin, root)
+    return rehearse(*study.inputs(plan, archive, audit),
+                    *review_inputs(expanded, correspondence, seal, pin), root)

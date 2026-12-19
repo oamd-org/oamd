@@ -206,3 +206,44 @@ Git hooks, inherited Git configuration, prompts and remote protocols
 are disabled. The repositories are discarded. This checks restart from
 a completed archive in a single run. No remote upload, persistent
 deployment retry or public activation occurs.
+
+## Resume a reviewed delivery
+
+Use this path when a study has passed study-next and the additional
+correspondence review described above is available. Take STUDY_DIGEST
+from the sha256 field of the intended CHECKED row in study-list.
+Two revisions can share a name. The study digest, archive digest,
+directory digest and independently trusted review digest are distinct.
+
+~~~sh
+bin/oamd study-list
+bin/oamd rehearsal-enqueue --study-sha256 "$STUDY_DIGEST" \
+  --expanded /path/Expanded.lean --correspondence /path/review.txt \
+  --seal /path/seal.json --seal-sha256 "$REVIEW_DIGEST"
+bin/oamd rehearsal-next
+bin/oamd rehearsal-list
+bin/oamd backup
+~~~
+
+The controller reads the exact original inputs from SQLite. It verifies
+the parent manifest, replay log, selected declarations, digests and
+review bindings on submission and again before Lean runs. It stores the
+review bytes, so the original staging paths are unnecessary after enqueue.
+An exact duplicate returns the previous record. A changed review needs
+its own independent commitment. Treat the database, evidence parent
+directory and controller checkout as trusted single-writer storage.
+
+Each rehearsal-next handles one job under the writer lock. After a crash
+it retries the complete verification once and compares any installed
+evidence with the fresh build. A second interruption or ordinary error
+marks that job FAILED. Inspect the original inputs and run the one-off
+rehearsal in isolation to diagnose failures. Do not edit a failed receipt.
+The read-only rehearsal-list command also works during execution. Its
+RUNNING state alone does not establish process liveness.
+
+REHEARSED records an offline Git comparison and fresh proof check.
+Open `$OAMD_DATA/rehearsals/<result.evidence>/index.html` after
+checking its manifest. A receipt describes a past run. Neither listing
+nor resubmission replays a completed job. A backup includes the database,
+the original studies and the rehearsals. Restore them together into an
+empty private directory. The rehearsal queue has no publication path.

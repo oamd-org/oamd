@@ -70,6 +70,11 @@ original evidence, correct the underlying issue and review the new inputs.
 For a batch of reviewed archives, use [durable study replays](docs/studies.md#resume-a-batch-of-reviewed-studies).
 Run `bin/oamd study-list` before taking new work. Submit each reviewed
 revision with `study-enqueue`, then use `study-next` to verify one.
+For a CHECKED revision with an independently pinned correspondence review,
+use the [durable rehearsal queue](docs/studies.md#resume-a-reviewed-delivery).
+Select the exact study digest. A successful rehearsal is private.
+Read the receipt and confirm that it identifies the intended revision.
+
 For readers, lead with the precise result and its full derivation.
 Link to the formal statement, its hypotheses, reusable source and
 evidence. Include a PDF as a reading copy. Give each result a stable

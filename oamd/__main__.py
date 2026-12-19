@@ -43,7 +43,7 @@ def backup(db, folder):
         db.backup(copy)
     finally:
         copy.close()
-    for name in ("research", "studies"):
+    for name in ("research", "studies", "rehearsals"):
         if (folder / name).exists():
             shutil.copytree(folder / name, dest / name, symlinks=True)
     return dict(backup=str(dest))
@@ -84,6 +84,9 @@ def main():
             "study-enqueue",
             "study-next",
             "study-list",
+            "rehearsal-enqueue",
+            "rehearsal-next",
+            "rehearsal-list",
             "benchmark",
             "empty-site",
             "status",
@@ -112,6 +115,7 @@ def main():
     parser.add_argument("--correspondence", type=Path)
     parser.add_argument("--seal", type=Path)
     parser.add_argument("--seal-sha256")
+    parser.add_argument("--study-sha256")
     parser.add_argument("--id")
     parser.add_argument("--reason")
     parser.add_argument("--job")
@@ -132,14 +136,19 @@ def main():
         parser.error("missing --model")
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
-    if args.command.startswith("study-") and args.dry_run:
+    if args.command.startswith(("study-", "rehearsal-")) and args.dry_run:
         parser.error("study commands cannot use --dry-run")
     if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
         parser.error("study-enqueue needs --plan, --archive and --audit")
-    if args.command == "study-list":
+    if args.command == "rehearsal-enqueue" and not all((
+        args.study_sha256, args.expanded, args.correspondence, args.seal, args.seal_sha256
+    )):
+        parser.error("rehearsal-enqueue needs --study-sha256 --expanded "
+                     "--correspondence --seal --seal-sha256")
+    if args.command in ("study-list", "rehearsal-list"):
         from . import study_queue
 
-        return study_queue.snapshot(folder / "oamd.sqlite")
+        return study_queue.snapshot(folder / "oamd.sqlite", rehearsals=args.command == "rehearsal-list")
     if args.command == "rehearse-study":
         from . import rehearsal
 
@@ -187,6 +196,16 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         db = state.connect(folder / "oamd.sqlite")
         try:
+            if args.command.startswith("rehearsal-"):
+                from . import rehearsal, rehearsal_queue, study_queue
+
+                study_queue.setup(db)
+                rehearsal_queue.setup(db)
+                if args.command == "rehearsal-enqueue":
+                    extras = rehearsal.review_inputs(args.expanded, args.correspondence,
+                                                     args.seal, args.seal_sha256)
+                    return rehearsal_queue.submit(db, folder, args.study_sha256, *extras)
+                return rehearsal_queue.run_one(db, folder)
             if args.command.startswith("study-"):
                 from . import study, study_queue
 
