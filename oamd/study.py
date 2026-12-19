@@ -111,13 +111,8 @@ def validate(raw, archive, audit):
     require(audit.startswith(b"import Main\n") and re.search(rb"(?m)^example ", audit),
             "missing separate check")
     files = unpack(archive)
-    # Early diagnostics only. An arbitrary metaprogram cannot be qualified by text filters.
     for source in (audit, files["lean/Main.lean"]):
-        require(not re.search(
-            r"\b(sorry|sorryAx|admit|axiom|native_decide|run_cmd|unsafe|"
-            r"implemented_by|extern|initialize|elab_rules|macro_rules)\b",
-            source.decode("utf-8"),
-        ), "unsupported Lean declaration")
+        screen(source)
     require(files.get(plan["paper"], b"").startswith(b"%PDF-"), "missing paper")
     docs = [plan[f] for f in ("mapping", "review", "prior_work")]
     require(len(set(docs)) == 3, "documents must be distinct")
@@ -125,6 +120,15 @@ def validate(raw, archive, audit):
         require(doc.endswith((".md", ".txt")) and files.get(doc, b"").strip(), "missing document")
         files[doc].decode("utf-8")
     return plan, files
+
+
+def screen(source):
+    # Early diagnostics only. An arbitrary metaprogram cannot be qualified by text filters.
+    require(not re.search(
+        r"\b(sorry|sorryAx|admit|axiom|native_decide|run_cmd|unsafe|"
+        r"implemented_by|extern|initialize|elab_rules|macro_rules)\b",
+        source.decode("utf-8"),
+    ), "unsupported Lean declaration")
 
 
 def audited(names, output):
@@ -167,7 +171,7 @@ def verify(main, audit, names):
     return axioms, "\n".join(log).encode()
 
 
-def page(plan, report):
+def page(plan, report, extra_links=()):
     links = [
         ("Paper (PDF)", "paper.pdf"), ("Reproduction archive", "study.zip"),
         ("Lean source", "Main.lean"), ("Separate check", "Audit.lean"),
@@ -176,6 +180,7 @@ def page(plan, report):
         ("Build and replay log", "verification.txt"), ("Replay plan", "plan.json"),
         ("File digests", "SHA256SUMS"),
     ]
+    links.extend(extra_links)
     items = "".join(f'<li><a href="{path}">{label}</a></li>' for label, path in links)
     names = "".join(f"<li><code>{escape(n)}</code></li>" for n in plan["targets"])
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">

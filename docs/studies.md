@@ -130,3 +130,59 @@ remain. Inspect study-list for failures. The queue cannot assign public
 IDs, update the release catalogue or certify originality. The backup
 command includes the database and evidence directories. Preserve the
 entire backup when moving the controller to another machine.
+
+## Rehearse a reviewed study offline
+
+For a complete private study with a second, expanded statement audit,
+a trusted reviewer can commit to the exact inputs before a rehearsal.
+This path has no publication action. Keep every output directory private.
+
+Use the standard study plan with paper/main.pdf, theorem_mapping.md,
+verification/review.md and novelty_assessment.md. Include the original
+audit as lean/Audit.lean. See the REQUIRED paths and metadata checks
+in [rehearsal.py](../oamd/rehearsal.py). List nonempty test files under
+tests/ in metadata.json. Include a private replay report, replay.log
+and a complete ordered declaration audit in verification/axioms.json.
+Both historical records must match the source and installed versions.
+A report about an earlier assembly remains historical evidence only.
+
+Prepare Expanded.lean independently from the intended claims. Include
+one example per target and use the fully qualified names. Document the
+review scope and unresolved issues in a separate UTF-8 text file.
+After independent correspondence review, freeze a JSON object outside
+the archive. It must contain exactly these fields.
+
+- scope is private-correspondence-v1 and verdict is pass.
+- targets is the plan's ordered list of principal declarations.
+- declarations lists all names in verification/axioms.json in order,
+  including the main targets. Review the list for omitted dependencies.
+- plan_sha256, archive_sha256, source_sha256, audit_sha256 and
+  manuscript_sha256 hash respectively the original plan, ZIP,
+  lean/Main.lean, original Audit.lean and paper/main.tex.
+- expanded_sha256 and correspondence_sha256 hash the separate expanded
+  check and review text. Use lowercase SHA-256 of each exact file.
+
+Keep the SHA-256 of the completed record in a separately trusted review
+log. Supply this previously approved value as REVIEW_DIGEST. Calculating
+a new digest from an incoming submission would defeat this check.
+A digest establishes a byte commitment. It cannot identify a reviewer,
+interpret a verdict, establish novelty or grant reuse rights.
+
+```sh
+bin/oamd rehearse-study --plan /path/plan.json --archive /path/study.zip \
+  --audit /path/Audit.lean --expanded /path/Expanded.lean \
+  --correspondence /path/review.txt --seal /path/seal.json \
+  --seal-sha256 "$REVIEW_DIGEST"
+```
+
+The command compiles the archived Main.lean, checks the expanded types,
+queries the full named axiom list, compares it with the earlier record
+and runs fresh kernel replay in isolation. The original audit is bound
+but only the expanded audit runs here. Use recheck-study for the
+original audit. Successful output is under build/rehearsals in a
+directory named for the SHA-256 of its manifest. The generated page links
+the unchanged archive and the new evidence. No submitted HTML, Python,
+TeX or build script is executed to render the page. Treat downloads as
+untrusted. Run again to compare a complete fresh rebuild. A changed
+existing target directory fails closed. Preserve the review inputs
+separately since this disposable preview is outside database backups.

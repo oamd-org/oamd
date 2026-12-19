@@ -80,6 +80,7 @@ def main():
             "doctor",
             "shadow",
             "recheck-study",
+            "rehearse-study",
             "study-enqueue",
             "study-next",
             "study-list",
@@ -107,6 +108,10 @@ def main():
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--audit", type=Path)
+    parser.add_argument("--expanded", type=Path)
+    parser.add_argument("--correspondence", type=Path)
+    parser.add_argument("--seal", type=Path)
+    parser.add_argument("--seal-sha256")
     parser.add_argument("--id")
     parser.add_argument("--reason")
     parser.add_argument("--job")
@@ -135,6 +140,14 @@ def main():
         from . import study_queue
 
         return study_queue.snapshot(folder / "oamd.sqlite")
+    if args.command == "rehearse-study":
+        from . import rehearsal
+
+        paths = (args.plan, args.archive, args.audit, args.expanded, args.correspondence, args.seal)
+        if args.dry_run or not all(paths) or not args.seal_sha256:
+            parser.error("rehearse-study needs --plan --archive --audit --expanded "
+                         "--correspondence --seal --seal-sha256")
+        return rehearsal.run(*paths, args.seal_sha256, ROOT / "build/rehearsals")
     if args.command == "recheck-study":
         from .study import study
 
