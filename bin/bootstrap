@@ -20,5 +20,8 @@ elan run "$(cat lean-toolchain)" lake exe cache get \
     Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Analysis.InnerProductSpace.Basic \
     Mathlib.Analysis.Analytic.IsolatedZeros Mathlib.Analysis.Calculus.LocalExtr.Basic \
     Mathlib.Analysis.Complex.RealDeriv Mathlib.Analysis.Complex.RemovableSingularity \
-    Mathlib.Analysis.Complex.Schwarz Mathlib.Analysis.SpecialFunctions.ExpDeriv
+    Mathlib.Analysis.Complex.Schwarz Mathlib.Analysis.SpecialFunctions.ExpDeriv \
+    Mathlib.Analysis.Complex.HasPrimitives Mathlib.Analysis.Complex.TaylorSeries \
+    Mathlib.Analysis.Calculus.SmoothSeries Mathlib.Topology.Order.IntermediateValue \
+    Mathlib.Tactic.FunProp
 elan run "$(cat lean-toolchain)" lake env lean --version
