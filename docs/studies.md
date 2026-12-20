@@ -284,3 +284,6 @@ This is a check of previously recorded evidence. It runs no new Lean
 proofs. To obtain fresh verification, use the standalone replay above.
 The private catalogue makes no rights determination or originality
 claim. Production needs its own qualification and activation.
+
+To inspect the proof material that can carry over to a separately
+reviewed edition, see [the inventory command](editions.md).

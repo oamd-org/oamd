@@ -7,6 +7,10 @@ transport is tested with in-memory GitHub endpoints. No hosted deployment
 is implied by either result. The CLI rejects production mode. Enabling
 publication requires a director decision and a qualified deployment.
 
+For arbitrary single-module Lean studies, see [edition checks](editions.md).
+Their validator accepts a separately reviewed set of distribution files
+and retains both statement checks. The public CLI path remains disabled.
+
 ## What a revision contains
 
 Only verified candidate notes that passed correspondence, prior-work and

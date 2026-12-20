@@ -97,6 +97,7 @@ def main():
             "rehearsal-next",
             "rehearsal-list",
             "rehearsal-catalogue",
+            "rehearsal-inventory",
             "benchmark",
             "empty-site",
             "status",
@@ -150,8 +151,8 @@ def main():
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
     if args.command.startswith(("study-", "rehearsal-")) and args.dry_run:
         parser.error("study commands cannot use --dry-run")
-    if args.command == "rehearsal-catalogue" and not args.plan:
-        parser.error("rehearsal-catalogue needs --plan with saved evidence pins")
+    if args.command in ("rehearsal-catalogue", "rehearsal-inventory") and not args.plan:
+        parser.error(f"{args.command} needs --plan with saved evidence pins")
     if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
         parser.error("study-enqueue needs --plan, --archive and --audit")
     if args.command == "rehearsal-enqueue" and not all((
@@ -218,11 +219,15 @@ def main():
 
                 study_queue.setup(db)
                 rehearsal_queue.setup(db)
-                if args.command == "rehearsal-catalogue":
+                if args.command in ("rehearsal-catalogue", "rehearsal-inventory"):
                     from . import preflight, study
 
                     pins = json.loads(study.read_file(args.plan, 65536),
                                       object_pairs_hook=study.unique_pairs)
+                    if args.command == "rehearsal-inventory":
+                        from . import edition
+
+                        return edition.inventory(db, folder, pins)
                     return preflight.install(db, folder, pins, ROOT / "build/private-collections")
                 if args.command == "rehearsal-enqueue":
                     extras = rehearsal.review_inputs(args.expanded, args.correspondence,
