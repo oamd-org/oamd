@@ -69,15 +69,20 @@ def check_controls(paths, files, names):
                 "unsupported control path")
 
 
-def project(plan, files, data, pins):
-    names = check_log(data)
-    meta = rehearsal.record(files["metadata.json"])
-    key, title, tags = plan["id"], plan["title"], meta.get("tags")
-    require(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,79}", key)
-            and not key.upper().startswith(("OAMD-", "BENCH-")), "private identifiers only")
+def topic_tags(meta):
+    tags = meta.get("tags")
     require(isinstance(tags, list) and 1 <= len(tags) <= 32
             and all(type(t) is str and re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", t) for t in tags)
             and len(set(tags)) == len(tags), "invalid topic tags")
+    return list(tags)
+
+
+def project(plan, files, data, pins):
+    names = check_log(data)
+    meta = rehearsal.record(files["metadata.json"])
+    key, title, tags = plan["id"], plan["title"], topic_tags(meta)
+    require(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,79}", key)
+            and not key.upper().startswith(("OAMD-", "BENCH-")), "private identifiers only")
     check_controls(meta["tests"], files, names)
     terms = files["LICENSE"].decode().strip()
     require(terms and files["AI_DISCLOSURE.md"].decode().strip()

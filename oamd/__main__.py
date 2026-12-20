@@ -89,6 +89,7 @@ def main():
             "doctor",
             "shadow",
             "recheck-study",
+            "recheck-edition",
             "rehearse-study",
             "study-enqueue",
             "study-next",
@@ -121,6 +122,8 @@ def main():
     )
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--record", type=Path)
+    parser.add_argument("--manifest-sha256")
     parser.add_argument("--audit", type=Path)
     parser.add_argument("--expanded", type=Path)
     parser.add_argument("--correspondence", type=Path)
@@ -172,6 +175,12 @@ def main():
             parser.error("rehearse-study needs --plan --archive --audit --expanded "
                          "--correspondence --seal --seal-sha256")
         return rehearsal.run(*paths, args.seal_sha256, ROOT / "build/rehearsals")
+    if args.command == "recheck-edition":
+        from . import edition
+
+        if not args.record or not args.manifest_sha256 or args.dry_run:
+            parser.error("recheck-edition needs --record and --manifest-sha256")
+        return edition.recheck_directory(args.record, args.manifest_sha256)
     if args.command == "recheck-study":
         from .study import study
 

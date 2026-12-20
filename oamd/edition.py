@@ -87,7 +87,8 @@ def proof(db, folder, pins):
     output["verification/expanded.log"] = _log(data, names)
     for path in ("lean/Main.lean", "lean/Audit.lean", "lean/Expanded.lean"):
         study.screen(output[path])
-    tests = rehearsal.record(files["metadata.json"])["tests"]
+    metadata = rehearsal.record(files["metadata.json"])
+    tests = metadata["tests"]
     preflight.check_controls(tests, files, names)
     output.update({path: files[path] for path in tests})
     require(not any(PRIVATE.search(k.encode()) or PRIVATE.search(v)
@@ -96,7 +97,7 @@ def proof(db, folder, pins):
                   replay=True, targets=list(selected), axioms=names,
                   sha256={k: digest(output[k]) for k in sorted(output)})
     output["verification/report.json"] = encode(report)
-    return plan, output
+    return dict(plan, tags=preflight.topic_tags(metadata)), output
 
 
 def inventory(db, folder, pins):
@@ -145,7 +146,7 @@ def assemble(db, folder, pins, history, documents, prior=None):
     files.update(documents)
     meta = dict(format="oamd-edition-v1", id=key, version=len(history), history=history,
                 title=plan["title"], domain=plan["domain"], summary=plan["summary"],
-                targets=plan["targets"], formal="replayed", human_reviewed=False,
+                targets=plan["targets"], tags=plan["tags"], formal="replayed", human_reviewed=False,
                 peer_reviewed=False, novelty="AI-assessed candidate",
                 status=history[-1]["state"], date=history[-1]["date"])
     files["metadata.json"] = encode(meta)
@@ -226,6 +227,42 @@ def recheck(files):
     return digest(files["SHA256SUMS"])
 
 
+def recheck_directory(root, expected):
+    """Recheck an immutable record under a trusted parent. No project code is imported."""
+    from .tree import check_tree
+
+    require(valid_digest(expected) and root.is_absolute() and root.is_dir()
+            and not root.is_symlink(), "invalid record or digest")
+    sums = study.read_file(root / "SHA256SUMS", 65536)
+    require(digest(sums) == expected, "wrong revision or manifest")
+    files = {"SHA256SUMS": sums}
+    remaining = 32 * study.MIB
+    for line in sums.decode("ascii").splitlines():
+        sha, name = line.split("  ", 1)
+        parts = name.split("/")
+        require(valid_digest(sha) and len(parts) <= 9 and name not in files
+                and len(files) < 256, "bad manifest entry")
+        path = root
+        for part in parts:
+            require(study.SEGMENT.fullmatch(part) and not part.endswith("."), "bad path")
+            path = path / part
+            require(not path.is_symlink(), "link in path")
+        data = study.read_file(path, min(8 * study.MIB, remaining))
+        require(digest(data) == sha, "file mismatch")
+        remaining -= len(data)
+        files[name] = data
+    check_tree(root, files)
+    meta = rehearsal.record(files["metadata.json"])
+    row = _entry(meta["id"], files, expected)
+    report = rehearsal.record(files["verification/report.json"])
+    require(meta["format"] == "oamd-edition-v1" and meta["targets"] == report["targets"],
+            "unmatched edition targets")
+    require(recheck(files) == expected, "replay mismatch")
+    return dict(id=row["id"], version=row["version"], status=row["status"], sha256=expected,
+                targets=report["targets"], declarations=len(report["axioms"]),
+                scope="formal-replay-only", replay=True)
+
+
 def _entry(key, files, binding):
     require(type(files) is dict and all(type(x) is bytes and x for x in files.values()),
             "invalid edition")
@@ -238,6 +275,7 @@ def _entry(key, files, binding):
         "verification/build.log", "verification/expanded.log",
     }, "unexpected package layout")
     meta = rehearsal.record(files["metadata.json"])
+    preflight.topic_tags(meta)
     check_history(meta["history"], key)
     require(meta["id"] == key and type(meta["version"]) is int
             and meta["version"] == len(meta["history"])

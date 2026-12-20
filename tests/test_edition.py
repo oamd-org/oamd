@@ -78,6 +78,57 @@ class Edition(unittest.TestCase):
         for name in ("identifiers", "releases"):
             self.assertEqual(self.db.execute("SELECT count(*) FROM " + name).fetchone()[0], 0)
 
+    def test_topics_travel_from_rehearsal_to_catalogue(self):
+        from oamd.preflight import topic_tags
+
+        self.assertEqual(json.loads(self.tree["metadata.json"])["tags"], ["math"])
+        archive, _, _ = self.stage([], {self.key: self.tree}, self.key)
+        self.assertEqual(json.loads(archive["catalogue.json"])[0]["tags"], ["math"])
+        for bad in (None, [], [True], ["ok", "ok"], ["other/field"], ["a\n"], ["a"*65],
+                    ["bad name"], [str(i) for i in range(33)]):
+            with self.subTest(tags=bad), self.assertRaises(ValueError):
+                topic_tags({"tags": bad})
+            meta = json.loads(self.tree["metadata.json"])
+            altered = {**self.tree, "metadata.json": edition.encode(dict(meta, tags=bad))}
+            altered["SHA256SUMS"] = manifest({k:v for k,v in altered.items() if k!="SHA256SUMS"})
+            with self.assertRaises(ValueError):
+                self.stage([], {self.key: altered}, self.key)
+
+    def test_recheck_folder(self):
+        import os
+        import sys
+        from oamd.__main__ import main
+
+        root = self.root / "record"
+        for name, data in self.tree.items():
+            dest = root / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        args = ["oamd", "recheck-edition", "--record", str(root),
+                "--manifest-sha256", self.binding]
+        results = [({"bound": []}, self.first_log), (self.expected, fixtures.LOG)]
+        with patch.dict(os.environ, {"OAMD_DATA":str(self.root / "unused")}, clear=True), \
+                patch.object(sys,"argv",args), patch.object(study,"verify",side_effect=results) as run:
+            result = main()
+            self.assertEqual(run.call_count,2)
+            self.assertEqual(result["sha256"],self.binding)
+            self.assertEqual(result["declarations"],2)
+            self.assertEqual(result["targets"],["bound"])
+            self.assertFalse((self.root / "unused").exists())
+        with patch.object(study,"verify") as run:
+            with self.assertRaises(ValueError):
+                edition.recheck_directory(root, "0"*64)
+            extra = root / "extra"
+            extra.write_text("unexpected")
+            with self.assertRaises(ValueError):
+                edition.recheck_directory(root, self.binding)
+            extra.unlink()
+            (root/"lean").rename(self.root/"elsewhere")
+            (root/"lean").symlink_to(self.root/"elsewhere")
+            with self.assertRaises(ValueError):
+                edition.recheck_directory(root, self.binding)
+            run.assert_not_called()
+
     def test_both_replays_required(self):
         results = [({"bound": []}, self.first_log), (self.expected, fixtures.LOG)]
         with patch.object(study, "verify", side_effect=results) as run:

@@ -26,7 +26,11 @@ Neither the research ZIP nor a generated document supplies authorization.
    receipt pins. This selects the original and expanded Lean sources, the
    installed dependency locks, both logs and the listed test assets.
    It builds a new report with the exact dependencies and digests.
-   Retain the manifest digest outside the working tree.
+   It carries forward the checked topic labels from the sealed metadata.
+   Labels are unique strings of up to 64 lowercase ASCII letters, digits
+   and hyphens starting with a letter or digit. Each record has 1 to 32.
+   They appear in the catalogue and travel with each revision. Retain
+   the proof manifest digest outside the working tree.
 2. For each planned edition, prepare a separate dictionary of file bytes
    using exactly the names in DOCUMENTS. Supply a clean manuscript, PDF,
    HTML article, bibliography, readable derivation, proof map, comparison
@@ -75,3 +79,66 @@ production command, signing service, automatic rights determination or
 network operation in this module. The operator must separately qualify
 the renderer, durable delivery and recovery, review authority and
 activation policy. See [delivery](delivery.md).
+
+## Repeat the formal checks on a received edition
+
+Use a trusted installation with a prepared dependency cache. Obtain
+the edition's manifest digest independently from the catalogue for the
+specific revision. Read the [research guide](https://github.com/oamd-org/research/blob/main/RECHECK.md)
+for the checks a reader should make on the mathematical interpretation.
+Use a fixed, read-only result directory under a trusted parent.
+
+~~~sh
+bin/oamd recheck-edition --record "$OAMD_RECORD" --manifest-sha256 "$OAMD_EXPECTED"
+~~~
+
+The command checks the directory layout, individual file digests,
+dependency pins and named targets. It repeats both isolated Lean
+checks with fresh replay and compares the transcripts. It does not
+enqueue work, use a provider, allocate identifiers or write a release.
+The status belongs to the selected revision. Check separately for later
+corrections or retractions. The result covers only the formal replay.
+
+## Recover independent reviews from the mailbox
+
+Use `oamd.edition_review` when the controller records the seven checks
+through the [agent mailbox](agents.md). This is an optional adapter for
+the validation step. It works with the one-account configuration.
+The PI is responsible for establishing independent contexts and
+reviewing the evidence. A context digest commits to a controller
+record identifying a session. It cannot establish who operated it.
+
+1. Freeze the edition and retain its SHA256SUMS digest. For each
+   check, gather supporting files as a dictionary of names to bytes.
+   Take the SHA-256 digest of `study.manifest(files)`. For clean_replay
+   include verification/build.log, verification/expanded.log and
+   verification/report.json from an independent installation, with the
+   installation record. Check the origin of these files separately.
+2. Call `assignment(binding, check, evidence, context)` with the
+   edition digest, check name, supporting manifest digest and reviewer
+   context digest. Enqueue the returned job and exact prompt with role
+   review. Give the reviewer read-only access to the corresponding
+   files through a trusted channel. No documents are sent automatically.
+   Record the actual reply and model against the claimed ticket.
+3. In trusted controller state, keep a JSON object with format
+   `oamd-review-roster-v1`, sha256 of the edition manifest, the original
+   three pins under pins, a list of author context digests under authors,
+   and reviews keyed by all seven check names. Each entry holds context,
+   model, request, reply and evidence. Use the mailbox request digest,
+   exact model label, SHA-256 of the UTF-8 reply including whitespace,
+   and the supporting manifest digest. A reviewer may cover multiple
+   checks but must be independent of all authors. Keep all supporting
+   files and a separately trusted roster digest outside the submission.
+4. Under the writer lock, call `edition_review.validate(db, folder,
+   pins, history, documents, prior, roster, external_pin, supporting)`
+   with raw roster bytes and the seven supporting file dictionaries.
+   The adapter checks the trusted receipt, recorded replies, positive
+   verdicts and matching independent transcripts. It runs the regular
+   two-pass validator before storing an idempotent private SQLite receipt
+   in edition_receipts. Repeating validation reruns Lean.
+
+Treat missing evidence, a declined assignment, a changed roster or an
+incomplete review as a hold. A new assignment needs its own reviewed
+record. The controller must enforce current policy and reject superseded
+approvals. Neither a mailbox reply nor a receipt grants release authority.
+Never store account credentials in the supporting files or roster.
