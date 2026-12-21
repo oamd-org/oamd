@@ -68,8 +68,18 @@ class FakeGitHub:
                 self.blobs[sha] = data["content"]
                 return {"sha": sha}
             if path == "/git/trees":
-                sha = self.sha(data)
-                self.trees[sha] = data["tree"]
+                entries = []
+                for row in data["tree"]:
+                    item = dict(row)
+                    assert ("sha" in item) != ("content" in item)
+                    if "content" in item:
+                        raw = item.pop("content").encode("utf-8")
+                        item["sha"] = github._blob_sha(raw)
+                        self.blobs[item["sha"]] = base64.b64encode(raw).decode("ascii")
+                    assert item["sha"] in self.blobs
+                    entries.append(item)
+                sha = self.sha(entries)
+                self.trees[sha] = entries
                 return {"sha": sha}
             if path == "/git/commits":
                 sha = self.sha(data)
@@ -180,6 +190,48 @@ class PublishTests(unittest.TestCase):
         with self.assertRaisesRegex(github.PublishError, "Existing tag differs"):
             self.publish()
         self.assertEqual(len(self.api.releases), 1)
+
+    def test_inline_text_binary_and_prior_objects(self):
+        (self.site / "math.txt").write_bytes("α ∑ 🔎\r\n".encode())
+        for f in ("one.pdf", "two.pdf"):
+            (self.site / f).write_bytes(b"\xff\x80")
+        (self.site / "zero.txt").write_bytes(b"a\x00b")
+        self.publish()
+        writes = [p for m,p,_ in self.api.calls if m=="POST"]
+        self.assertEqual(writes.count("/git/blobs"), 2)
+        post, = [d for m,p,d in self.api.calls if m=="POST" and p=="/git/trees"]
+        sent = {e["path"]:e for e in post["tree"]}
+        self.assertEqual(sent["math.txt"]["content"],"α ∑ 🔎\r\n")
+        self.assertEqual(sent[".nojekyll"]["content"],"")
+        self.assertEqual(sent["one.pdf"]["sha"],sent["two.pdf"]["sha"])
+        self.api.calls.clear()
+        (self.site / "math.txt").write_text("changed")
+        self.publish("v2")
+        self.assertFalse(any(p=="/git/blobs" for _,p,_ in self.api.calls))
+        post, = [d for m,p,d in self.api.calls if m=="POST" and p=="/git/trees"]
+        self.assertEqual({e["path"] for e in post["tree"] if "content" in e},
+                         {github._MARKER,"math.txt"})
+
+    def test_escaped_text_budget_and_corrupt_inline(self):
+        (self.site / "test.txt").write_text("α"*18)
+        with patch.object(github,"_INLINE_BUDGET",64):
+            self.publish()
+        post, = [d for m,p,d in self.api.calls if m=="POST" and p=="/git/trees"]
+        self.assertLessEqual(sum(len(json.dumps(e["content"])) for e in post["tree"]
+                                 if "content" in e),64)
+        self.assertIn("sha",next(e for e in post["tree"] if e["path"]=="test.txt"))
+        call = self.api.call
+        def broken(method,path,data=None,**kwargs):
+            if method=="POST" and path=="/git/trees":
+                for row in data["tree"]:
+                    if row["path"]=="index.html":
+                        row["content"]="unexpected"
+            return call(method,path,data,**kwargs)
+        refs = self.api.refs.copy()
+        (self.site / "index.html").write_text("revised")
+        with patch.object(self.api,"call",side_effect=broken), self.assertRaises(github.PublishError):
+            self.publish("v2")
+        self.assertEqual(self.api.refs,refs)
 
     def test_unowned_branch_or_changed_tree(self):
         self.publish()

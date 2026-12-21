@@ -43,6 +43,19 @@ by this code.
 
 ## Ordering and recovery
 
+The transport uses [Git tree entries](https://docs.github.com/en/rest/git/trees#create-a-tree)
+with inline UTF-8 text and existing blob IDs from the verified parent
+in the same repository. Binary content, NUL-containing files and text
+beyond a local 2 MiB escaped-text budget use separate blob uploads.
+The complete tree is checked against the expected file hashes before
+creating a tag. No change is written by the public CLI.
+
+Check [GitHub request limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+for the actual deployment. An offline request count cannot establish
+live capacity. The low-level adapter returns an error on refusal. An
+operator enabling a transport needs a retry policy for temporary
+failures and rate-limit responses that retains the exact pending pair.
+
 GitHub cannot atomically change two repositories. The controller reserves
 one delivery in SQLite before calling the transport. Both targets undergo
 read-only preflight. Existing managed branches must match their recorded

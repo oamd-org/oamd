@@ -21,6 +21,8 @@ _BRANCH = "heads/gh-pages"
 _MAX_FILES = 2000
 _MAX_FILE = 25 * 1024 * 1024
 _MAX_TOTAL = 100 * 1024 * 1024
+# Bound the escaped JSON text included in a single tree request.
+_INLINE_BUDGET = 2 * 1024 * 1024
 _SHA = re.compile(r"[0-9a-f]{40}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -203,20 +205,37 @@ def _tree_manifest(api, commit):
     return manifest
 
 
-def _create_snapshot(api, files, manifest, parent):
+def _create_snapshot(api, files, manifest, parent, prior=None):
     files = dict(files)
     files[_MARKER] = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     entries = []
+    available = _INLINE_BUDGET
+    # Only reuse objects from a verified parent in this same repository.
+    known = set(prior["files"].values()) if prior is not None else set()
     for path, content in sorted(files.items()):
-        result = api.call(
-            "POST",
-            "/git/blobs",
-            {"encoding": "base64", "content": base64.b64encode(content).decode("ascii")},
-        )
-        sha = _object_sha(result.get("sha"))
-        if sha != _blob_sha(content):
-            raise PublishError("GitHub returned an unexpected blob hash")
-        entries.append({"path": path, "mode": "100644", "type": "blob", "sha": sha})
+        entry = {"path": path, "mode": "100644", "type": "blob"}
+        sha = _blob_sha(content)
+        if sha not in known and len(content) <= available and b"\0" not in content:
+            try:
+                text = content.decode("utf-8")
+            except UnicodeDecodeError:
+                pass
+            else:
+                size = len(json.dumps(text))
+                if size <= available:
+                    available -= size
+                    entries.append(dict(entry, content=text))
+                    continue
+        if sha not in known:
+            result = api.call(
+                "POST",
+                "/git/blobs",
+                {"encoding": "base64", "content": base64.b64encode(content).decode("ascii")},
+            )
+            if _object_sha(result.get("sha")) != sha:
+                raise PublishError("GitHub returned an unexpected blob hash")
+            known.add(sha)
+        entries.append(dict(entry, sha=sha))
     tree = api.call("POST", "/git/trees", {"tree": entries})
     commit = api.call(
         "POST",
@@ -308,7 +327,7 @@ def _prepare(files, repo, tag, title, summary, token, branch, release):
             raise PublishError("Managed branch changed during preflight")
         target = tagged
         if not target:
-            target = head if current == manifest else _create_snapshot(api, files, manifest, head)
+            target = head if current == manifest else _create_snapshot(api, files, manifest, head, current)
             if _tree_manifest(api, target) != manifest:
                 raise PublishError("Created tree does not match local content")
             api.call("POST", "/git/refs", {"ref": "refs/" + tag_ref, "sha": target})
