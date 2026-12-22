@@ -84,8 +84,12 @@ activation policy. See [delivery](delivery.md).
 
 Use a trusted installation with a prepared dependency cache. Obtain
 the edition's manifest digest independently from the catalogue for the
-specific revision. Read the [research guide](https://github.com/oamd-org/research/blob/main/RECHECK.md)
-for the checks a reader should make on the mathematical interpretation.
+specific revision. Check the revision history for corrections or
+retractions. Write down the assumptions, quantifiers and conclusion
+before reading the formal proof. Compare them with theorem_mapping.md,
+the definitions in lean/Main.lean and the statements in lean/Audit.lean
+and lean/Expanded.lean. Try an endpoint or degenerate case. Check any
+claim of attainment separately from the bound it attains.
 Use a fixed, read-only result directory under a trusted parent.
 
 ~~~sh

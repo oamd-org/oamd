@@ -8,8 +8,8 @@ testing using [START.md](START.md).
 
 | What you found | Where it belongs | Useful evidence |
 |---|---|---|
-| A problem with a mathematical claim or an earlier equivalent result | [Research collection](https://github.com/oamd-org/research/blob/main/CONTRIBUTING.md) | Version, theorem, counterexample or precise citation |
-| A new derivation or formal proof | Research collection | Statement, assumptions, proof, comparison and reproducible project |
+| A problem with a mathematical claim or an earlier equivalent result | The issue tracker linked from the published result | Version, theorem, counterexample or precise citation |
+| A new derivation or formal proof | The collection's submission channel when open | Statement, assumptions, proof, comparison and reproducible project |
 | A tool bug, test or documentation fix | This framework | Revision, expected behaviour, observed behaviour and a minimal example |
 
 Check whether the relevant repository is accepting submissions first.

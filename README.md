@@ -9,7 +9,14 @@ The publication switch is disabled during development. See the
 
 ## Start with one AI account
 
-Open this repository in your coding agent and tell it what you want to study.
+Clone the framework and open the resulting directory in your coding agent.
+
+```sh
+git clone https://github.com/oamd-org/oamd.git
+cd oamd
+```
+
+Tell the agent what you want to study. For example, start with this request.
 
 > Act as my principal investigator. Set up OAMD using this account, verify
 > the examples and investigate a small problem in mathematical optimisation.
