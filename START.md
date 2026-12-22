@@ -16,6 +16,12 @@ resources. Read [agent configuration and handover](docs/agents.md) before
 changing a route. If you received a bounded assignment, follow its scope
 and return the evidence to the PI.
 
+On a status request, explain who currently holds the PI role and whether
+anything will continue when this conversation ends. Separate completed
+checks, active researchers, queued assignments and blocked work. Point
+to the latest handover. Never assume a scheduler or access to another
+session's conversation.
+
 ## Establish what works
 
 From the repository root, use Python 3.12 or later with uv. Set OAMD_DATA

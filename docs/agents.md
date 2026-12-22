@@ -6,6 +6,28 @@ keeps an evidence trail for the next session. OAMD records assignments and
 proof checks. The agent supplies the reasoning and any model integration.
 There is no provider signup or model API key required by the harness.
 
+## Who is my PI?
+
+The coding agent you appoint in your project is your PI. For example,
+open the checkout in Codex and ask it to investigate the cost of losing
+two consecutive measurements. Ask for a short handover before stopping.
+In a fresh session, ask the agent to read the handover and resume from
+the last checked statement. A new session cannot assume it has seen
+your earlier conversation. A checkout alone starts no background agent.
+
+The PI can split one investigation into assignments. One researcher
+might derive a bound, another might look for an extremal example, and
+a fresh reviewer might check whether the Lean theorem actually implies
+the written claim. You can do these sequentially on one account.
+An investigation can end without a result, yield one theorem with its
+supporting lemmas, or lead to several distinct findings.
+
+Ask the PI to show the current question, who owns each assignment, the
+last completed check, remaining objections and the next step. A saved
+reply is only evidence of work submitted. The portable mailbox currently
+allows one active ticket at a time. Configuring several routes selects
+who handles each role. It does not launch concurrent researchers.
+
 ## One account
 
 A new installation needs no worker file. Screening, derivation, code and
