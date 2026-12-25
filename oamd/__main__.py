@@ -289,8 +289,9 @@ def start():
             print(json.dumps(result, indent=2))
         else:
             print(show.render(args.command, result))
-        failed = isinstance(result, dict) and (
-            result.get("state") == "FAILED" or result.get("complete") is False)
+        failed = isinstance(result, dict) and result.get("state") == "FAILED"
+        if args.command == "try-lean":
+            failed = not result["complete"]
         return 1 if failed else 0
     except published.Failed as error:
         verdict, code, extra = "FAIL", 1, ""
@@ -301,7 +302,8 @@ def start():
     except published.NotChecked as error:
         verdict, code = "NOT CHECKED", 2
         reason = str(error).rstrip(".")
-        show.report(verdict, f"{reason}. This says nothing about the study.", "yellow")
+        subject = "draft" if args.command == "try-lean" else "study"
+        show.report(verdict, f"{reason}. This says nothing about the {subject}.", "yellow")
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error,
             subprocess.SubprocessError) as error:
         show.report("Error", show.problem(error), "red")

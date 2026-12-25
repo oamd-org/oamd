@@ -60,7 +60,8 @@ ADVICE = (
     (
         "file differs from its manifest",
         "This file is not the one the study lists. If you edited it, "
-        "use a fresh copy.\nIf you did not, please report it: https://github.com/oamd-org/research/issues",
+        "use a fresh copy.\nIf you did not, please report it: "
+        "https://github.com/oamd-org/research/issues/new/choose",
     ),
     (
         "): Main.lean:",

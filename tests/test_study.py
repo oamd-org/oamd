@@ -158,7 +158,8 @@ class Study(unittest.TestCase):
         from oamd import published
 
         db, queue = self.queue()
-        first = queue.submit(db, *self.package())
+        inputs = self.package()
+        first = queue.submit(db, *inputs)
         lost = ValueError("isolated check failed: lean (exit 1): Failed to connect to bus")
         for error, ready in ((s.formal.Stopped("killed"), True), (FileNotFoundError("no Lean"), True),
                              (OSError("disk full"), True), (lost, False)):
@@ -169,7 +170,7 @@ class Study(unittest.TestCase):
             row = queue.listing(db)[0]
             self.assertEqual((row["state"], row["attempts"], row["message"]),
                              ("QUEUED", 0, "not_checked"))
-        self.assertEqual(queue.submit(db, *self.package())["id"], first["id"])
+        self.assertEqual(queue.submit(db, *inputs)["id"], first["id"])
         # It waits behind a study that has not been tried.
         db.execute("""INSERT INTO study_queue(name,plan,archive,audit,sha256)
                       VALUES('other',x'00',x'00',x'00','wrong')""")

@@ -25,7 +25,8 @@ class CommandLine(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def call(self, *words, cwd=ROOT, stdin=""):
+    def launch(self, *words, cwd=ROOT):
+        """Run the real launcher."""
         env = dict(os.environ, OAMD_DATA=str(self.root / "data"))
         env.pop("OAMD_WORKERS", None)
         return subprocess.run(
@@ -34,30 +35,34 @@ class CommandLine(unittest.TestCase):
             text=True,
             env=env,
             cwd=cwd,
-            input=stdin,
             timeout=60,
         )
 
-    def start(self, *words):
-        """Run in this process, so that parts can be replaced. Return exit code and output."""
+    def start(self, *words, stdin=""):
+        """Run in this process, which is faster. Return exit code and output."""
         out, err = io.StringIO(), io.StringIO()
         with (
             patch.object(sys, "argv", ["oamd", *words]),
+            patch.object(sys, "stdin", io.StringIO(stdin)),
             patch.dict(os.environ, {"OAMD_DATA": str(self.root / "data")}),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
-            code = cli.start()
+            os.environ.pop("OAMD_WORKERS", None)
+            try:
+                code = cli.start()
+            except SystemExit as stop:
+                code = stop.code
         return code, out.getvalue(), err.getvalue()
 
     def test_overview_and_help(self):
-        run = self.call()
+        run = self.launch()
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         self.assertIn("bin/oamd recheck FOLDER", run.stdout)
         self.assertFalse((self.root / "data").exists())
-        run = self.call("--help")
+        _, overview, _ = self.start("--help")
         for name in commands.COMMANDS:
-            self.assertIn(f"  {name} ", run.stdout)
+            self.assertIn(f"  {name} ", overview)
             text = io.StringIO()
             with contextlib.redirect_stdout(text), self.assertRaises(SystemExit) as stop:
                 commands.parse([name, "--help"])
@@ -75,22 +80,22 @@ class CommandLine(unittest.TestCase):
             (["correct"], "--id, --reason"),
         ):
             with self.subTest(words=words):
-                run = self.call(*words)
-                self.assertEqual((run.returncode, run.stdout), (2, ""))
-                self.assertIn(expected, run.stderr)
-                self.assertIn("--help", run.stderr)
+                code, out, err = self.start(*words)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn(expected, err)
+                self.assertIn("--help", err)
 
     def test_paths_start_where_the_user_is(self):
         study = self.root / "study"
         study.mkdir()
         (study / "SHA256SUMS").write_text("0" * 64 + "  lost.txt\n")
         for words in (["recheck", "study"], ["recheck-edition", "--record", "study"]):
-            run = self.call(*words, cwd=self.root)
+            run = self.launch(*words, cwd=self.root)
             self.assertEqual(run.returncode, 1)
             self.assertIn("FAIL: missing file: lost.txt", run.stderr)
-        run = self.call("recheck", str(self.root))
-        self.assertIn("This is a collection", run.stderr)
-        self.assertIn(str(study), run.stderr)
+        _, _, err = self.start("recheck", str(self.root))
+        self.assertIn("This is a collection", err)
+        self.assertIn(str(study), err)
 
     def test_verdicts(self):
         study = str(self.root)
@@ -127,10 +132,10 @@ class CommandLine(unittest.TestCase):
                 self.assertTrue(err.startswith(f"{verdict}: {error}"))
 
     def test_errors_say_what_to_do(self):
-        run = self.call("claim")
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("bin/oamd pending", run.stderr)
-        self.assertNotIn("BudgetError", run.stderr)
+        code, _, err = self.start("claim")
+        self.assertEqual(code, 1)
+        self.assertIn("bin/oamd pending", err)
+        self.assertNotIn("BudgetError", err)
         for error in (
             KeyboardInterrupt(),
             subprocess.CalledProcessError(3, ["lean"]),
@@ -145,17 +150,20 @@ class CommandLine(unittest.TestCase):
                 self.assertGreater(len(err), 20)
 
     def test_mailbox_in_plain_text(self):
-        run = self.call("enqueue", "--job", "MY-1", "--role", "review", stdin="Is \033]0;x\a1 = 1?")
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn("waiting", self.call("pending").stdout)
-        text = self.call("claim").stdout
+        def ask(*words, stdin=""):
+            code, out, err = self.start(*words, stdin=stdin)
+            self.assertEqual(code, 0, err)
+            return out
+
+        ask("enqueue", "--job", "MY-1", "--role", "review", stdin="Is \033]0;x\a1 = 1?")
+        self.assertIn("waiting", ask("pending"))
+        text = ask("claim")
         self.assertIn("1 = 1?", text)
         self.assertNotIn("\033", text)
         ticket = text.split()[1]
-        self.assertIn(ticket, self.call("pending").stdout)
-        run = self.call("complete", "--ticket", ticket, "--model", "local", stdin="Yes.")
-        self.assertIn("closed", run.stdout)
-        self.assertIn("1 answered", self.call("status").stdout)
+        self.assertIn(ticket, ask("pending"))
+        self.assertIn("closed", ask("complete", "--ticket", ticket, "--model", "local", stdin="Yes."))
+        self.assertIn("1 answered", ask("status"))
 
 
 class Output(unittest.TestCase):

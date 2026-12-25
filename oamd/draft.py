@@ -29,11 +29,11 @@ def attempt(command, files, keep=None):
 
 
 def compile_draft(main, audit=None):
+    source = read_file(main, MIB)
+    restated = read_file(audit, MIB) if audit else None
     state = published.runner()
     if not state["ready"]:
         raise published.NotChecked(f"the Lean sandbox is not ready. {state['reason']}")
-    source = read_file(main, MIB)
-    restated = read_file(audit, MIB) if audit else None
     accepted, output, compiled = attempt(
         ["lean", "-o", "Main.olean", "Main.lean"], {"Main.lean": source}, "Main.olean"
     )
