@@ -325,7 +325,7 @@ def verify(dest, item):
             replay=True,
             reason="Lean accepted the declared type and leanchecker replayed the proof.",
         )
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, Stopped, subprocess.TimeoutExpired) as exc:
         report.update(status="blocked", reason=str(exc))
     except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
         report.update(reason=str(exc))

@@ -15,4 +15,5 @@ elan run --install "$(cat lean-toolchain)" lean --version
 if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$(cat lean-toolchain)" lake update; fi
 # Fetch the whole compiled library, so any study pinned to this Mathlib can be checked.
 elan run "$(cat lean-toolchain)" lake exe cache get
-elan run "$(cat lean-toolchain)" lake env lean --version
+cd ..
+exec bin/oamd doctor

@@ -37,16 +37,7 @@ def doctor():
     return dict(
         tools=tools,
         proof_runner=published.runner(),
-        credentials={
-            k: bool(os.getenv(k))
-            for k in (
-                "OAMD_GITHUB_TOKEN",
-                "OAMD_REPO",
-                "OAMD_SITE_REPO",
-                "OAMD_SITE_TOKEN",
-                "OPENALEX_API_KEY",
-            )
-        },
+        optional_keys={"OPENALEX_API_KEY": bool(os.getenv("OPENALEX_API_KEY"))},
         python=sys.version.split()[0],
         free_gib=shutil.disk_usage(ROOT).free // 2**30,
     )
