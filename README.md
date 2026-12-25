@@ -150,5 +150,8 @@ Found a mistake in a study? Tell the
 problem in this tool? See [Contributing](CONTRIBUTING.md). For a security
 problem, see [Security](SECURITY.md). To cite OAMD, use [CITATION.cff](CITATION.cff).
 
+AI coding agents (OpenAI Codex and Anthropic's Claude) wrote almost all of this
+software, directed by one person. No outside engineer has reviewed it.
+
 OAMD is available under the [Apache License 2.0](LICENSE). Studies in the
 research repository carry their own licence files.
