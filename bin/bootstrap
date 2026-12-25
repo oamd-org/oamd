@@ -13,16 +13,6 @@ fi
 cd lean
 elan run --install "$(cat lean-toolchain)" lean --version
 if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$(cat lean-toolchain)" lake update; fi
-# Fetch reviewed module names only. Never evaluate a submission to discover imports.
-elan run "$(cat lean-toolchain)" lake exe cache get \
-    Mathlib.Basic.Real.Basic Mathlib.Tactic.Ring Mathlib.Tactic.Positivity \
-    Mathlib.Tactic.Linarith Mathlib.Tactic.LinearCombination Mathlib.Tactic.FieldSimp \
-    Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Analysis.InnerProductSpace.Basic \
-    Mathlib.Analysis.Analytic.IsolatedZeros Mathlib.Analysis.Calculus.LocalExtr.Basic \
-    Mathlib.Analysis.Complex.RealDeriv Mathlib.Analysis.Complex.RemovableSingularity \
-    Mathlib.Analysis.Complex.Schwarz Mathlib.Analysis.SpecialFunctions.ExpDeriv \
-    Mathlib.Analysis.Complex.HasPrimitives Mathlib.Analysis.Complex.TaylorSeries \
-    Mathlib.Analysis.Calculus.SmoothSeries Mathlib.Topology.Order.IntermediateValue \
-    Mathlib.Tactic.FunProp Mathlib.Combinatorics.SimpleGraph.Finite \
-    Mathlib.Combinatorics.SimpleGraph.Clique
+# Fetch the whole compiled library, so any study pinned to this Mathlib can be checked.
+elan run "$(cat lean-toolchain)" lake exe cache get
 elan run "$(cat lean-toolchain)" lake env lean --version
