@@ -6,10 +6,11 @@
 [![licence](docs/images/badge-licence.svg)](LICENSE)
 [![tests](https://github.com/oamd-org/oamd/actions/workflows/tests.yml/badge.svg)](https://github.com/oamd-org/oamd/actions/workflows/tests.yml)
 
-A proof written by AI can look right and be wrong. OAMD has every step checked
-by Lean, a program that verifies proofs. Your AI coding agent does the thinking.
-OAMD gives it a method to follow, keeps a record of the work on your own computer
-and checks each proof in a sandbox.
+A proof written by AI can look right and be wrong. OAMD has the main results
+proved again in Lean, a program that checks every step of a proof. Each study
+lists what Lean does not check. Your AI coding agent does the thinking. OAMD
+gives it a method to follow, keeps a record of the work on your own computer and
+checks each Lean proof in a sandbox.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
@@ -71,6 +72,9 @@ bin/oamd recheck ../oamd-research/research/OAMD-2026-0003
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg">
   <img src="docs/images/session-light.svg" width="960" alt="Terminal output of the command above. The files match, the proofs compile, every theorem is traced to its axioms, a fresh kernel replays every proof, and the answer is PASS.">
 </picture>
+
+The picture shows version 1 of the study. A later version prints a higher
+version number and another value at the end.
 
 The answer is `PASS`, `FAIL` with the reason, or `NOT CHECKED` if Lean could
 not run or finish. This study takes two to three minutes on our desktop. Longer

@@ -100,6 +100,11 @@ memory. Close other programs and try again. This says nothing about the study.
 Lean rejected the proof. The message is shortened. To read all of it, run
 `bin/oamd try-lean` with the same `Main.lean`.
 
+One exception: if the message says `object file ... does not exist` for a file
+of Mathlib, the download of Mathlib did not finish. This says nothing about the
+proof. Run `bin/bootstrap` again. Finished downloads are kept. `bin/oamd doctor`
+does not notice this gap.
+
 ### It seems to hang
 
 The last step repeats every proof, Mathlib's included. It takes two to ten

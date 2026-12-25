@@ -41,7 +41,7 @@ bin/oamd recheck ../oamd-research/research/OAMD-2026-0010
 ```
 
 This is what it printed on our computer for version 1 of the study. A later version prints a higher
-version number, other counts and another value at the end:
+version number and another value at the end, and sometimes other counts:
 
 ```text
   0:00  Files match the study's own records.
