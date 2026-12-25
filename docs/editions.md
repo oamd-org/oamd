@@ -1,5 +1,9 @@
 # From a private study to a reviewed edition
 
+This page describes library code for the earlier `oamd-edition-v1` package.
+Studies on the website use a simpler layout. To check one of those, see
+[Recheck a published study](recheck.md).
+
 Use the same independently saved receipt pins as for the
 [private catalogue](studies.md). With the local controller idle, run
 
@@ -82,26 +86,9 @@ activation policy. See [delivery](delivery.md).
 
 ## Repeat the formal checks on a received edition
 
-Use a trusted installation with a prepared dependency cache. Obtain
-the edition's manifest digest independently from the catalogue for the
-specific revision. Check the revision history for corrections or
-retractions. Write down the assumptions, quantifiers and conclusion
-before reading the formal proof. Compare them with theorem_mapping.md,
-the definitions in lean/Main.lean and the statements in lean/Audit.lean
-and lean/Expanded.lean. Try an endpoint or degenerate case. Check any
-claim of attainment separately from the bound it attains.
-Use a fixed, read-only result directory under a trusted parent.
-
-~~~sh
-bin/oamd recheck-edition --record "$OAMD_RECORD" --manifest-sha256 "$OAMD_EXPECTED"
-~~~
-
-The command checks the directory layout, individual file digests,
-dependency pins and named targets. It repeats both isolated Lean
-checks with fresh replay and compares the transcripts. It does not
-enqueue work, use a provider, allocate identifiers or write a release.
-The status belongs to the selected revision. Check separately for later
-corrections or retractions. The result covers only the formal replay.
+See [Recheck a published study](recheck.md). The same command also accepts the
+earlier `oamd-edition-v1` layout described on this page, which additionally
+needs `--manifest-sha256` and prints a JSON report.
 
 ## Recover independent reviews from the mailbox
 

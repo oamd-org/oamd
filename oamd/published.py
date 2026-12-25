@@ -120,7 +120,7 @@ def check(files, say):
     text = step(["leanchecker", "--fresh", "-v", "Main"], {"Main.olean": compiled})
     require("replaying Main with --fresh" in text, "the kernel replay left no record")
     return dict(id=meta["id"], version=meta.get("version"), title=meta.get("title"),
-                status=meta.get("status"), files=len(files), theorems=len(theorems),
+                status=meta.get("status"), files=len(files) - 1, theorems=len(theorems),
                 written=report.get("theorems"),
                 targets=len(meta["targets"]), axioms=sorted(found["axioms"]), replay=True,
                 sha256=digest(files["SHA256SUMS"]))

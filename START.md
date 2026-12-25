@@ -29,7 +29,6 @@ to the local directory chosen for this project. Resolve only the locked
 dependencies. Keep private material and credentials out of the checkout.
 
 ```sh
-uv sync --locked
 bin/bootstrap
 bin/oamd doctor
 bin/oamd models
@@ -38,7 +37,8 @@ bin/oamd status
 bin/oamd cycle --dry-run
 ```
 
-`bin/bootstrap` downloads about 1 GB, so tell the user before running it.
+`bin/bootstrap` installs the locked Python packages, Lean and Mathlib. It
+downloads about 1.2 GB and uses about 12 GB of disk, so tell the user first.
 Continue once `doctor` shows `"ready": true` under `proof_runner`. If it is
 false, explain the reason it gives. Never report a blocked check as a pass.
 The dry run checks five proofs one after another and takes several minutes.
@@ -53,8 +53,8 @@ Never run generated source directly on your host. This version has no
 publishing command, so everything you make stays local. Keep private
 studies separate from benchmarks.
 
-To check a study that OAMD has already released, follow
-[Recheck a released study](README.md#recheck-a-released-study).
+To check a study that OAMD has already published, follow
+[Recheck a published study](docs/recheck.md).
 
 ## Choose the next scientific step
 

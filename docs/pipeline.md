@@ -57,8 +57,8 @@ The verifier requires an active user systemd manager with cgroup limits,
 Bubblewrap user namespaces and the exact dependencies pinned in the Lake
 manifest. Each proof runs without network access in a temporary filesystem
 with the dependencies mounted read-only. The transient scope limits the
-worker to 96 tasks, 6 GiB and two CPU equivalents. The limits also include
-1200 CPU seconds per process and an 1800 second wall clock per command.
+worker to 96 tasks, 6 GiB and two CPU equivalents. Each command is stopped
+after one hour of processor time or one hour of elapsed time.
 
 Use `bin/oamd benchmark` for five private packages in `build/benchmark`.
 Use `bin/oamd qualify` on the host to run tests, those five proofs, four

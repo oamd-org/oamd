@@ -9,9 +9,10 @@ First public release.
 
 What you can do with it:
 
-- Recheck a released OAMD study with `bin/oamd recheck-edition`. It compares
-  every file with a published fingerprint, then runs both sets of Lean checks
-  again in a sandbox without network access.
+- Recheck a published OAMD study with `bin/oamd recheck-edition`. It checks
+  the files, compiles the proofs, traces every theorem to its axioms and
+  replays the proofs in a fresh Lean kernel, in a sandbox without network
+  access.
 - Check your own single-module Lean study with `bin/oamd recheck-study`, or
   queue several with the `study-` commands.
 - Build and check five known results with `bin/oamd cycle --dry-run`.
@@ -26,6 +27,5 @@ Known limits:
   offline, but nothing in the command line uses it.
 - Studies are pinned to Lean 4.37.0 and one Mathlib revision. A study made
   with other versions is rejected.
-- Each step of a proof check has fixed limits of 20 minutes of processor time
-  and 30 minutes overall. A step that reaches one is reported as unfinished
-  or failed, even if the proof is valid.
+- Each step of a proof check is stopped after one hour. A check that is
+  stopped is reported as not checked, never as a failed proof.
