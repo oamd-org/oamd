@@ -41,7 +41,7 @@ def doctor():
     return dict(
         oamd=__version__,
         tools=tools,
-        proof_runner=published.runner(),
+        proof_runner=published.installation(),
         optional_keys={"OPENALEX_API_KEY": bool(os.getenv("OPENALEX_API_KEY"))},
         python=sys.version.split()[0],
         free_gib=shutil.disk_usage(ROOT).free // 2**30,

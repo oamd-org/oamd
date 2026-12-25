@@ -93,7 +93,7 @@ def loop(theme):
     body = []
     stations = (
         (20, "Your agent proposes", "a precise claim and a proof", "blue"),
-        (344, "Lean checks", "every step, in a sandbox", "aqua"),
+        (344, "Lean checks", "the main results, in a sandbox", "aqua"),
         (668, "Separate AI review", "without the author's reasoning", "orange"),
     )
     for x, head, line, colour in stations:
@@ -125,8 +125,8 @@ def loop(theme):
         "loop",
         960,
         390,
-        "Your agent proposes a claim and a proof, Lean checks every step, separate "
-        "AI sessions review it. Rejections and objections go back to the agent. A record on your own "
+        "Your agent proposes a claim and a proof, Lean checks the main results, separate "
+        "AI sessions review them. Rejections and objections go back to the agent. A record on your own "
         "computer keeps everything.",
         body,
         theme,

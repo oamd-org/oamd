@@ -1,6 +1,6 @@
 [project]
 name = "oamd"
-version = "0.1.1"
+version = "0.1.2"
 description = "Mathematical research with your own AI coding agent, checked in Lean"
 readme = "README.md"
 license = "Apache-2.0"

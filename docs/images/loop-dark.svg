@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390" role="img" aria-labelledby="loop-title">
-<title id="loop-title">Your agent proposes a claim and a proof, Lean checks every step, separate AI sessions review it. Rejections and objections go back to the agent. A record on your own computer keeps everything.</title>
+<title id="loop-title">Your agent proposes a claim and a proof, Lean checks the main results, separate AI sessions review them. Rejections and objections go back to the agent. A record on your own computer keeps everything.</title>
 <defs><marker id="loop-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#77818d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="loop-back" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#e76624" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect x="20" y="96" width="272" height="112" rx="10" fill="#171c23" stroke="#39424d" stroke-width="1.5"/><path d="M40 118h28" stroke="#338ced" stroke-width="5" stroke-linecap="round"/>
 <text x="40" y="156" fill="#eceef0" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" text-anchor="start">Your agent proposes</text>
@@ -7,7 +7,7 @@
 <path d="M156 216V282" fill="none" stroke="#77818d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#loop-arrow)"/>
 <rect x="344" y="96" width="272" height="112" rx="10" fill="#171c23" stroke="#39424d" stroke-width="1.5"/><path d="M364 118h28" stroke="#00a888" stroke-width="5" stroke-linecap="round"/>
 <text x="364" y="156" fill="#eceef0" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" text-anchor="start">Lean checks</text>
-<text x="364" y="184" fill="#a3abb5" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="400" text-anchor="start">every step, in a sandbox</text>
+<text x="364" y="184" fill="#a3abb5" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="400" text-anchor="start">the main results, in a sandbox</text>
 <path d="M480 216V282" fill="none" stroke="#77818d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#loop-arrow)"/>
 <rect x="668" y="96" width="272" height="112" rx="10" fill="#171c23" stroke="#39424d" stroke-width="1.5"/><path d="M688 118h28" stroke="#e76624" stroke-width="5" stroke-linecap="round"/>
 <text x="688" y="156" fill="#eceef0" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="600" text-anchor="start">Separate AI review</text>

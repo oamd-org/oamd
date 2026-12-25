@@ -49,7 +49,11 @@ if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$ver
 
 step 3 "Mathlib, the mathematics library. This is the long download."
 # Fetch the whole compiled library, so any study pinned to this Mathlib can be checked.
-elan run "$version" lake exe cache get
+# Then unpack all of it. `cache get` would skip a module that was left half unpacked.
+if ! { elan run "$version" lake exe cache get- && elan run "$version" lake exe cache unpack!; }; then
+    echo "Mathlib is not complete. Run bin/bootstrap again. Finished downloads are kept." >&2
+    exit 1
+fi
 cd ..
 
 step 4 "Self-test"

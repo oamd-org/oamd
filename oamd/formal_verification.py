@@ -24,6 +24,13 @@ ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 CPU_SECONDS = 3600
 WALL_SECONDS = 3600
 FILE_BYTES = 64 * 1024 * 1024
+# What Lean can read to import a module. In the pinned Mathlib every module has all of these.
+PARTS = (".olean", ".olean.server", ".olean.private", ".ir.sig", ".ir")
+# The top of a Lean file: blanks, comments, `module`, `prelude` and the imports.
+HEADER = re.compile(
+    r"\s+|--.*|/-[\s\S]*?-/|(?:module|prelude)\b|"
+    r"(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\w+(?:\.\w+)*)"
+)
 
 
 class Stopped(ValueError):
@@ -32,6 +39,57 @@ class Stopped(ValueError):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def imports(source):
+    """Return the names on the import lines at the top of a Lean file."""
+    names, at = [], 0
+    while part := HEADER.match(source, at):
+        names += filter(None, part.groups())
+        at = part.end()
+    return names
+
+
+def reach(names):
+    """Follow imports through Mathlib and its packages. Map each module to its compiled files."""
+    pinned = json.loads((LEAN / "lake-manifest.json").read_text())["packages"]
+    packages = [str(LEAN / ".lake/packages" / p["name"]) for p in pinned]
+    todo, seen, found = list(names), set(names), {}
+    while todo:
+        name = todo.pop()
+        path = name.replace(".", "/")
+        home = next((p for p in packages if os.path.isdir(f"{p}/{path.partition('/')[0]}")), None)
+        if home is None:
+            continue  # It belongs to Lean itself or does not exist.
+        found[name] = f"{home}/.lake/build/lib/lean/{path}"
+        if os.path.isfile(source := f"{home}/{path}.lean"):
+            new = set(imports(Path(source).read_text(errors="replace"))) - seen
+            seen |= new
+            todo += new
+    return found
+
+
+def gaps(names=None):
+    """List the modules that these imports need and that are not completely installed.
+
+    Without names, look at the whole installation. bin/bootstrap installs what Mathlib itself
+    imports, so only that can be missing. Any other name does not exist or is never installed.
+    """
+    whole = reach(["Mathlib"])
+    needed = whole if names is None else whole.keys() & reach(names).keys()
+    return sorted(
+        name
+        for name in needed
+        if not all(
+            os.path.isfile(whole[name] + part) and os.path.getsize(whole[name] + part)
+            for part in PARTS
+        )
+    )
+
+
+def incomplete(modules):
+    more = f" and {len(modules) - 1} more" if len(modules) > 1 else ""
+    return f"part of the installed Mathlib is missing: {modules[0]}{more}. Run bin/bootstrap again."
 
 
 def algebra(text, variables):
@@ -242,6 +300,8 @@ def isolated(work, log, warnings=False):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise ValueError("bad dependency")
         repo = packages / name
+        if not repo.is_dir():
+            raise FileNotFoundError(incomplete([name]))
         head = subprocess.check_output(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True, timeout=10
         ).strip()
@@ -254,6 +314,10 @@ def isolated(work, log, warnings=False):
     base.extend(["--setenv", "LEAN_PATH", ":".join(paths), "--remount-ro", "/"])
 
     def invoke(cmd):
+        # Read this first. Once Lean has run, the proof may have changed the folder.
+        source, needed = work / cmd[-1], []
+        if source.suffix == ".lean" and source.is_file():
+            needed = imports(source.read_text(errors="replace"))
         with tempfile.TemporaryFile() as out:
             r = subprocess.run(
                 base + cmd,
@@ -274,6 +338,9 @@ def isolated(work, log, warnings=False):
             if r.returncode in (-9, -24, 137, 152):
                 raise Stopped(f"{cmd[0]} was stopped before it finished (exit {r.returncode}). "
                               "A time or memory limit was probably reached.")
+            # An interrupted installation leaves gaps in Mathlib. They say nothing about the proof.
+            if r.returncode and needed and (lost := gaps(needed)):
+                raise FileNotFoundError(incomplete(lost))
             raise ValueError(
                 f"isolated check failed: {cmd[0]} (exit {r.returncode}): {detail[:300]}"
             )

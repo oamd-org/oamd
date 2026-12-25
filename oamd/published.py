@@ -61,6 +61,14 @@ def runner():
     return dict(ready=True, lean=version)
 
 
+def installation():
+    """The runner, and whether the whole of Mathlib is there. One study needs only a part of it."""
+    state = runner()
+    if state["ready"] and (lost := formal.gaps()):
+        state.update(ready=False, reason=formal.incomplete(lost))
+    return state
+
+
 def could_not_run(error):
     """Tell a step that could not run or finish from a proof that Lean rejected."""
     if isinstance(error, (formal.Stopped, OSError, subprocess.TimeoutExpired)):

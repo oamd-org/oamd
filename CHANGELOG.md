@@ -3,6 +3,31 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, any
 release may change commands or file formats.
 
+## 0.1.2 · 25 December 2026
+
+An unfinished installation of Mathlib no longer makes a sound study look wrong. On a
+complete installation, every check gives the same answer as before.
+
+Fixed:
+
+- If the installation of Mathlib was interrupted, `recheck` could answer `FAIL`
+  for a study with nothing wrong in it. It now answers `NOT CHECKED`, names a
+  missing part and says to run `bin/bootstrap` again. The other commands that check
+  a study or a draft do the same.
+- `doctor` said "Ready" in this case. It now looks for missing and empty files of
+  Mathlib. That takes less than a second on our desktop.
+- Running `bin/bootstrap` again now repairs such an installation. In 0.1.1 it could
+  leave a file missing.
+
+Documentation:
+
+- The README and its picture said that Lean checks every step of a study. They now
+  say that it checks the main results. Each study lists what Lean does not check.
+- The tutorial compares study 10 with the current value on the website, so it stays
+  right when the study is corrected.
+
+The known limits of 0.1.0, listed below, still apply.
+
 ## 0.1.1 · 25 December 2026
 
 Easier to install, run and understand. What a check accepts or rejects has not

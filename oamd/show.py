@@ -258,18 +258,25 @@ def doctor(result):
         for tool, path in result["tools"].items()
     ]
     runner = result["proof_runner"]
+    started = "lean" in runner
     version = re.search(r"version ([^,)]+)", runner.get("lean", ""))
     rows += [
         ("ok", "Python", result["python"]),
         (
-            "ok" if runner["ready"] else "failed",
+            "ok" if started else "failed",
             "Lean",
             f"{version[1] if version else runner['lean']}, started inside the sandbox"
-            if runner["ready"]
+            if started
             else "did not start inside the sandbox",
         ),
-        ("", "Disk", f"{result['free_gib']} GiB free. A full installation uses about 12 GB."),
     ]
+    if started:
+        rows.append(
+            ("ok", "Mathlib", "complete") if runner["ready"] else ("failed", "Mathlib", "incomplete")
+        )
+    rows.append(
+        ("", "Disk", f"{result['free_gib']} GiB free. A full installation uses about 12 GB.")
+    )
     if runner["ready"]:
         end = paint("Ready. Proofs can be checked on this computer.", "green", sys.stdout)
         end += f"\nNext: bin/oamd recheck {STUDY}"

@@ -14,10 +14,10 @@ checks each Lean proof in a sandbox.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
-  <img src="docs/images/loop-light.svg" width="960" alt="A loop. Your agent proposes a claim and a proof, Lean checks every step, and separate AI sessions review it. Rejections and objections go back to the agent. A record on your own computer keeps everything.">
+  <img src="docs/images/loop-light.svg" width="960" alt="A loop. Your agent proposes a claim and a proof, Lean checks the main results, and separate AI sessions review them. Rejections and objections go back to the agent. A record on your own computer keeps everything.">
 </picture>
 
-> **Status:** version 0.1.1, an early release. Expect rough edges. Tested only on
+> **Status:** version 0.1.2, an early release. Expect rough edges. Tested only on
 > Ubuntu 26.04, x86-64. The published studies are AI-generated. They have had
 > no human or peer review, and their novelty is not established.
 

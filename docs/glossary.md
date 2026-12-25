@@ -10,8 +10,9 @@ Read it to see exactly what was proved without reading the proofs.
 `propext`, `Classical.choice` and `Quot.sound`. OAMD rejects a proof that uses
 any other.
 
-**Blocked, or not checked.** Lean or the sandbox could not run or was stopped.
-This says nothing about the proof. It is never reported as a pass or a failure.
+**Blocked, or not checked.** Lean or the sandbox could not run or was stopped, or
+part of Mathlib is missing on this computer. This says nothing about the proof. It
+is never reported as a pass or a failure.
 
 **Candidate discovery.** A published study in which we found no earlier proof of
 the part that may be new. A search can miss things, so it may still be known. Its

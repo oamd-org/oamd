@@ -16,6 +16,13 @@ For uv, see [its installation page](https://docs.astral.sh/uv/getting-started/in
 Run `bin/bootstrap` in the `oamd` folder. It is safe to run it again, for example
 after a lost connection. Finished downloads are kept.
 
+### `Mathlib is not complete`
+
+The download or the unpacking stopped early. The lines above this message say
+why, for example a lost connection or a full disk. Run `bin/bootstrap` again.
+Finished downloads are kept. If it stops at the same place, delete `lean/.lake`
+and run it once more.
+
 ### `Please install elan`
 
 `bin/bootstrap` can fetch the Lean installer by itself only on Ubuntu and Debian.
@@ -31,6 +38,14 @@ Something changed the libraries in `lean/.lake`. Delete that folder and run
 ### `pinned Lean and leanchecker unavailable. Run bin/bootstrap.`
 
 The installation did not finish. Run `bin/bootstrap` again and read its last lines.
+
+### `part of the installed Mathlib is missing`
+
+The installation was interrupted, or something deleted files in `lean/.lake`. Run
+`bin/bootstrap` again. Finished downloads are kept. If `doctor` still says this
+afterwards, delete `lean/.lake` and run `bin/bootstrap` once more.
+
+Until then, `recheck` still works for a study that does not need the missing files.
 
 ### `Failed to connect to user scope bus via local transport: No such file or directory`
 
@@ -95,15 +110,22 @@ The [changelog](../CHANGELOG.md) says which.
 A time or memory limit was probably reached. A check needs about 3 GB of free
 memory. Close other programs and try again. This says nothing about the study.
 
+### `NOT CHECKED: part of the installed Mathlib is missing`
+
+The study needs files of Mathlib that are not on this computer, usually because the
+installation was interrupted. Run `bin/bootstrap` again. This says nothing about
+the study.
+
 ### `FAIL: isolated check failed: lean (exit 1): Main.lean:...`
 
 Lean rejected the proof. The message is shortened. To read all of it, run
 `bin/oamd try-lean` with the same `Main.lean`.
 
-One exception: if the message says `object file ... does not exist` for a file
-of Mathlib, the download of Mathlib did not finish. This says nothing about the
-proof. Run `bin/bootstrap` again. Finished downloads are kept. `bin/oamd doctor`
-does not notice this gap.
+If the message says `object file ... does not exist`, the proof imports a module
+that is not part of this version of Mathlib. If it says `(exit 139): no output`,
+Lean crashed. A damaged file of Mathlib can cause that, and `doctor` does not notice
+it. Run `bin/bootstrap` again, which replaces every compiled file, and repeat the
+check.
 
 ### It seems to hang
 

@@ -32,7 +32,7 @@ Steps 3 to 6 run in a sandbox with no network and no access to your files.
 |:--|:--|:--|
 | `PASS` | 0 | All six checks succeeded |
 | `FAIL` | 1 | Something in the study does not match or does not check. The reason follows. A wrong path is also reported here |
-| `NOT CHECKED` | 2 | Lean or the sandbox could not run or was stopped. This says nothing about the study |
+| `NOT CHECKED` | 2 | Lean or the sandbox could not run or was stopped, or files of Mathlib are missing on this computer. This says nothing about the study |
 
 A mistake in the command itself also ends with exit code 2, and prints no
 verdict. Scripts should add `--json` and read `verdict`. `PASS` is printed to
