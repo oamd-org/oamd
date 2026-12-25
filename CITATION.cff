@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below. To cite a study, use the CITATION.cff file in its own folder."
+title: "OAMD: Open Autonomous Mathematical Discovery"
+abstract: "A framework for mathematical research with your own AI coding agent. It rechecks proofs with Lean in a sandbox and keeps a record of the work."
+type: software
+authors:
+  - name: "OAMD"
+version: 0.1.1
+date-released: 2026-12-25
+license: Apache-2.0
+url: "https://oamd-org.github.io/"
+repository-code: "https://github.com/oamd-org/oamd"
+keywords:
+  - mathematics
+  - formal verification
+  - Lean
+  - AI agents

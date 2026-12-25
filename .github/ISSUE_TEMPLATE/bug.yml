@@ -1,0 +1,32 @@
+name: Something does not work
+description: A command, a check or a page of the documentation is wrong or unclear
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Troubleshooting](https://github.com/oamd-org/oamd/blob/main/docs/troubleshooting.md) explains the common messages.
+        Please leave out passwords, keys, private research and transcripts. This page is public.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and its full output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `bin/oamd doctor`
+      description: It shows your versions. Remove your user name from the paths if you prefer.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Ubuntu 26.04, x86-64
