@@ -21,6 +21,7 @@ See complete small examples
 Do your own research
   Open this folder in your coding agent and say what you want to study.
   The agent reads START.md and runs the other commands for you.
+  bin/oamd try-lean FILE      compile a draft of a proof in the sandbox
   bin/oamd status             see what has been recorded so far
 
 All commands   bin/oamd --help
@@ -69,6 +70,11 @@ GROUPS = {
          "The answer is PASS (exit code 0), FAIL with the reason (1), or NOT CHECKED if Lean\n"
          "could not run or finish (2). docs/recheck.md explains each step. The earlier\n"
          "spelling, recheck-edition --record FOLDER, still works."),
+        ("try-lean", "compile a draft of a proof in the sandbox", "", "--audit", "Main.lean",
+         "Prints everything Lean says, the theorems and the axioms they use. This helps you to\n"
+         "write a proof. It replays nothing and is not evidence. The exit code is 0 if nothing\n"
+         "is missing, 1 if Lean rejects something or a proof is unfinished, 2 if Lean could\n"
+         "not run."),
         ("recheck-study", "check your own single-file Lean study", "--plan --archive --audit", "",
          "--plan plan.json --archive study.zip --audit Audit.lean",
          "docs/studies.md says what the three files must contain."),
@@ -164,6 +170,8 @@ def parser():
             sub.add_argument("folder", nargs="?", type=here, metavar="FOLDER",
                              help="the folder of one study")
             sub.add_argument("--record", type=here, help=argparse.SUPPRESS)
+        if name == "try-lean":
+            sub.add_argument("file", type=here, metavar="FILE", help="the Lean file")
         for option in required.split():
             sub.add_argument(option, required=True, **OPTIONS[option])
         for option in optional.split():

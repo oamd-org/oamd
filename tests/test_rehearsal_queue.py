@@ -51,6 +51,19 @@ class QueuedRehearsal(unittest.TestCase):
             queue.submit(self.db, self.root, self.plan["id"], *self.inputs[3:])
         self.assertEqual(queue.listing(self.db), [])
 
+    def test_a_rehearsal_that_could_not_run_waits(self):
+        self.check()
+        self.submit()
+        with patch.object(rehearsal, "rehearse", side_effect=OSError("no Lean")), \
+                self.assertRaises(OSError):
+            queue.run_one(self.db, self.root)
+        row = queue.listing(self.db)[0]
+        self.assertEqual((row["state"], row["attempts"], row["message"]),
+                         ("QUEUED", 0, "not_checked"))
+        # A stored study that has disappeared is an integrity failure, not a missing tool.
+        with patch.object(queue, "_prepare", side_effect=FileNotFoundError("evidence")):
+            self.assertEqual(queue.run_one(self.db, self.root)["message"], "integrity_failure")
+
     def test_restore_after_interruption_and_idempotent_receipt(self):
         self.check()
         first = self.submit()

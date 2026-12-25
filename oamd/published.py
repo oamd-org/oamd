@@ -61,6 +61,14 @@ def runner():
     return dict(ready=True, lean=version)
 
 
+def could_not_run(error):
+    """Tell a step that could not run or finish from a proof that Lean rejected."""
+    if isinstance(error, (formal.Stopped, OSError, subprocess.TimeoutExpired)):
+        return True
+    # A missing user session or a refused sandbox looks like a failed command.
+    return str(error).startswith("isolated check failed") and not runner()["ready"]
+
+
 def step(command, files, keep=None):
     """Run one command in its own empty sandbox."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -119,6 +127,7 @@ def check(files, say):
         "This is the slow step. It can take ten minutes or more.")
     text = step(["leanchecker", "--fresh", "-v", "Main"], {"Main.olean": compiled})
     require("replaying Main with --fresh" in text, "the kernel replay left no record")
+    say("Finished.")
     return dict(id=meta["id"], version=meta.get("version"), title=meta.get("title"),
                 status=meta.get("status"), files=len(files) - 1, theorems=len(theorems),
                 written=report.get("theorems"),
@@ -136,6 +145,7 @@ def summary(result, compared):
         f"  Lean accepted all {count},\n"
         f"  including the {result['targets']} main results. A fresh kernel replay agreed.",
         "  Axioms used: " + (", ".join(result["axioms"]) or "none") + ".",
+        "",
         "This does not show that the result is new or that the written text is right.",
     ]
     if result["status"] != "published":

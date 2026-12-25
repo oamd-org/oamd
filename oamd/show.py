@@ -62,6 +62,16 @@ ADVICE = (
         "This file is not the one the study lists. If you edited it, "
         "use a fresh copy.\nIf you did not, please report it: https://github.com/oamd-org/research/issues",
     ),
+    (
+        "): Main.lean:",
+        "To read everything Lean says, run bin/oamd try-lean with that Main.lean.",
+    ),
+    (
+        "): Audit.lean:",
+        "To read everything Lean says, run bin/oamd try-lean Main.lean --audit Audit.lean.",
+    ),
+    ("bad study plan", "The plan needs exactly the fields shown in docs/studies.md."),
+    ("missing paper", "The archive has no PDF under the name given in the plan."),
     ("expected manifest digest", "Check that the value belongs to this study and this version."),
     (
         "other Lean or Mathlib versions",
@@ -431,6 +441,28 @@ def study(result):
     )
 
 
+def draft(result):
+    audit = result["audit"]
+    if not result["accepted"]:
+        head = "Lean rejected the draft."
+    elif audit and not audit["accepted"]:
+        head = "Lean accepted the draft but rejected the separate statement of its results."
+    elif not result["complete"]:
+        head = "Lean accepted the draft, but it is not finished or uses more than the standard axioms."
+    else:
+        head = "Lean accepted the draft."
+    lines = [head]
+    for text in (result["output"], audit["output"] if audit else ""):
+        lines += ["", text] if text else []
+    if result["accepted"]:
+        lines += [
+            "",
+            "Theorems: " + (", ".join(result["theorems"]) or "none") + ".",
+            "Axioms used: " + (", ".join(result["axioms"]) or "none") + ".",
+        ]
+    return "\n".join([*lines, "", "This is a draft, not a check. No proof was replayed."])
+
+
 def queue(kind):
     def row(item):
         lines = [
@@ -443,6 +475,8 @@ def queue(kind):
             lines.append(f"   evidence      {page} in the data folder")
         if item["message"]:
             lines.append(f"   message       {item['message'].replace('_', ' ')}")
+        if item["message"] == "not_checked":
+            lines.append("   Lean could not run or finish. This says nothing about the study.")
         if item["message"] == "replay_failed":
             lines.append(
                 "   To see the reason, run bin/oamd recheck-study with the same three files."
@@ -468,6 +502,7 @@ RENDER = {
     "shadow": rehearsed,
     "qualify": qualified,
     "recheck-study": study,
+    "try-lean": draft,
     "enqueue": lambda r: "The task is stored.\nTo take the next task: bin/oamd claim",
     "complete": lambda r: "The answer is recorded and the ticket is closed.",
     "recover": lambda r: "The ticket is released. The task can be claimed again.",

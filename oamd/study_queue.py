@@ -9,7 +9,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from . import study
+from . import published, study
 
 MAX_ATTEMPTS = 2
 SUMMARY = """SELECT id,name,state,attempts,sha256,length(plan),length(archive),
@@ -91,7 +91,8 @@ def run_one(db, root):
                   WHERE state='RUNNING' AND attempts>=? RETURNING id""", (MAX_ATTEMPTS,)).fetchall()
     row = db.execute("""SELECT id,name,plan,archive,audit,sha256 FROM study_queue
                         WHERE state IN ('RUNNING','QUEUED')
-                        ORDER BY state='RUNNING' DESC,id LIMIT 1""").fetchone()
+                        ORDER BY state='RUNNING' DESC,message IS NOT NULL,id
+                        LIMIT 1""").fetchone()
     if row is None:
         if expired:
             return _summary(db.execute(SUMMARY + " WHERE id=?", expired[0]).fetchone())
@@ -109,9 +110,14 @@ def run_one(db, root):
         evidence = Path(result["preview"]).name
         encoded = json.dumps(dict(evidence=evidence, targets=result["targets"],
                                   log_sha256=result["log_sha256"], published=False))
-    except Exception:
+    except Exception as error:
+        if published.could_not_run(error):
+            # No verdict, so it waits for another try, behind studies not yet tried.
+            db.execute("""UPDATE study_queue SET state='QUEUED',attempts=attempts-1,
+                          message='not_checked' WHERE id=?""", (rid,))
+            raise
         # An interrupt leaves RUNNING for the next lock holder. Never store untrusted logs.
         db.execute("UPDATE study_queue SET state='FAILED',message=? WHERE id=?", (message, rid))
     else:
-        db.execute("UPDATE study_queue SET state='CHECKED',result=? WHERE id=?", (encoded, rid))
+        db.execute("UPDATE study_queue SET state='CHECKED',result=?,message=NULL WHERE id=?", (encoded, rid))
     return _summary(db.execute(SUMMARY + " WHERE id=?", (rid,)).fetchone())

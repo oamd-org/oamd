@@ -5,7 +5,7 @@ Only the controller writes. No publisher, identifiers or release transitions.
 import json
 import re
 
-from . import rehearsal, state, study, study_queue
+from . import published, rehearsal, state, study, study_queue
 from .receipt import load_verified
 from .study import digest, require
 
@@ -160,7 +160,7 @@ def run_one(db, folder):
         WHERE state='RUNNING' AND attempts>=? RETURNING id""", (study_queue.MAX_ATTEMPTS,)).fetchall()
     row = db.execute("""SELECT id,study_sha256,expanded,correspondence,seal,pin,binding
         FROM rehearsal_queue WHERE state IN ('RUNNING','QUEUED')
-        ORDER BY state='RUNNING' DESC,id LIMIT 1""").fetchone()
+        ORDER BY state='RUNNING' DESC,message IS NOT NULL,id LIMIT 1""").fetchone()
     if row is None:
         if expired:
             return summary(db.execute(SUMMARY + " WHERE id=?", expired[0]).fetchone())
@@ -175,9 +175,13 @@ def run_one(db, folder):
         root = folder / "rehearsals"
         result = rehearsal.rehearse(*inputs, root)
         encoded = json.dumps(_receipt(root, inputs, result))
-    except Exception:
+    except Exception as error:
+        if message == "rehearsal_failed" and published.could_not_run(error):
+            db.execute("""UPDATE rehearsal_queue SET state='QUEUED',attempts=attempts-1,
+                          message='not_checked' WHERE id=?""", (rid,))
+            raise
         # Preserve RUNNING on process interruption and exclude untrusted diagnostic text.
         db.execute("UPDATE rehearsal_queue SET state='FAILED',message=? WHERE id=?", (message, rid))
     else:
-        db.execute("UPDATE rehearsal_queue SET state='REHEARSED',result=? WHERE id=?", (encoded, rid))
+        db.execute("UPDATE rehearsal_queue SET state='REHEARSED',result=?,message=NULL WHERE id=?", (encoded, rid))
     return summary(db.execute(SUMMARY + " WHERE id=?", (rid,)).fetchone())

@@ -154,6 +154,35 @@ class Study(unittest.TestCase):
                     with self.assertRaises(BlockingIOError):
                         main()
 
+    def test_a_check_that_could_not_run_is_no_failure(self):
+        from oamd import published
+
+        db, queue = self.queue()
+        first = queue.submit(db, *self.package())
+        lost = ValueError("isolated check failed: lean (exit 1): Failed to connect to bus")
+        for error, ready in ((s.formal.Stopped("killed"), True), (FileNotFoundError("no Lean"), True),
+                             (OSError("disk full"), True), (lost, False)):
+            with self.subTest(error=error), patch.object(s, "verify", side_effect=error), \
+                    patch.object(published, "runner", return_value=dict(ready=ready)), \
+                    self.assertRaises(type(error)):
+                queue.run_one(db, self.root / "studies")
+            row = queue.listing(db)[0]
+            self.assertEqual((row["state"], row["attempts"], row["message"]),
+                             ("QUEUED", 0, "not_checked"))
+        self.assertEqual(queue.submit(db, *self.package())["id"], first["id"])
+        # It waits behind a study that has not been tried.
+        db.execute("""INSERT INTO study_queue(name,plan,archive,audit,sha256)
+                      VALUES('other',x'00',x'00',x'00','wrong')""")
+        self.assertEqual(queue.run_one(db, self.root / "studies")["name"], "other")
+        with patch.object(s, "verify", return_value=({"bound": []}, b"mock log")):
+            row = queue.run_one(db, self.root / "studies")
+        self.assertEqual((row["id"], row["state"], row["message"]), (first["id"], "CHECKED", None))
+        # The same words from a working sandbox are a real rejection.
+        db.execute("UPDATE study_queue SET state='QUEUED'")
+        with patch.object(s, "verify", side_effect=lost), \
+                patch.object(published, "runner", return_value=dict(ready=True)):
+            self.assertEqual(queue.run_one(db, self.root / "studies")["state"], "FAILED")
+
     def test_durable_deduplication_and_backup(self):
         from oamd import state
         from oamd.__main__ import backup

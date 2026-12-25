@@ -21,7 +21,6 @@ from . import (
     state,
     website,
 )
-from . import formal_verification as formal
 from .discovery import ROOT, today
 
 
@@ -29,14 +28,9 @@ def replay(check, *inputs):
     """Separate a study that fails from a check that could not run or finish."""
     try:
         return check(*inputs)
-    except (formal.Stopped, OSError) as error:
-        raise published.NotChecked(str(error)) from error
-    except subprocess.TimeoutExpired as error:
-        raise published.NotChecked(f"a step exceeded {error.timeout:.0f} seconds") from error
-    except KeyError as error:
-        raise published.Failed(f"missing entry {error}") from error
-    except ValueError as error:
-        raise published.Failed(str(error)) from error
+    except (KeyError, ValueError, OSError, subprocess.TimeoutExpired) as error:
+        verdict = published.NotChecked if published.could_not_run(error) else published.Failed
+        raise verdict(show.problem(error)) from error
 
 
 def doctor():
@@ -129,7 +123,7 @@ def run(args):
         from . import rehearsal
 
         paths = (args.plan, args.archive, args.audit, args.expanded, args.correspondence, args.seal)
-        return rehearsal.run(*paths, args.seal_sha256, ROOT / "build/rehearsals")
+        return replay(rehearsal.run, *paths, args.seal_sha256, ROOT / "build/rehearsals")
     if args.command == "recheck":
         from . import edition
 
@@ -145,6 +139,10 @@ def run(args):
         from .study import study
 
         return replay(study, args.plan, args.archive, args.audit, ROOT / "build/studies")
+    if args.command == "try-lean":
+        from . import draft
+
+        return replay(draft.compile_draft, args.file, args.audit)
     if args.command == "shadow":
         if not (ROOT / "build/dry-run/site/catalogue.json").exists():
             raise RuntimeError("There is no dry run to rehearse yet. "
@@ -203,14 +201,14 @@ def run(args):
                     extras = rehearsal.review_inputs(args.expanded, args.correspondence,
                                                      args.seal, args.seal_sha256)
                     return rehearsal_queue.submit(db, folder, args.study_sha256, *extras)
-                return rehearsal_queue.run_one(db, folder)
+                return replay(rehearsal_queue.run_one, db, folder)
             if args.command.startswith("study-"):
                 from . import study, study_queue
 
                 study_queue.setup(db)
                 if args.command == "study-enqueue":
                     return study_queue.submit(db, *study.inputs(args.plan, args.archive, args.audit))
-                return study_queue.run_one(db, folder / "studies")
+                return replay(study_queue.run_one, db, folder / "studies")
             if args.command == "retry-delivery":
                 return state.retry_delivery(db, args.id)
             if args.command == "archive-lead":
@@ -291,7 +289,9 @@ def start():
             print(json.dumps(result, indent=2))
         else:
             print(show.render(args.command, result))
-        return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0
+        failed = isinstance(result, dict) and (
+            result.get("state") == "FAILED" or result.get("complete") is False)
+        return 1 if failed else 0
     except published.Failed as error:
         verdict, code, extra = "FAIL", 1, ""
         reason = str(error)
