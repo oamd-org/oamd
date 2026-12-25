@@ -95,8 +95,9 @@ To see a complete small example first, read the
 bin/oamd cycle --dry-run
 ```
 
-This takes several minutes. Then open `build/dry-run/site/index.html`. A result shown as
-`blocked` means a tool was missing and the proof was not checked.
+This takes several minutes. Then open `build/dry-run/site/index.html`. A
+result shown as `blocked` means a tool was missing or was stopped, and the
+proof was not checked.
 
 ## More
 

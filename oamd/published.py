@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from . import formal_verification as formal
-from .study import MIB, PINS, TARGET, digest, read_file, require, screen, unique_pairs
+from .study import PINS, TARGET, digest, read_file, require, screen, unique_pairs
 
 REQUIRED = ("metadata.json", "verification/report.json", "lean/Main.lean", "lean/Audit.lean",
             *("lean/" + pin for pin in PINS))
