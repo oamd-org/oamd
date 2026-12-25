@@ -4,22 +4,47 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from pathlib import Path
 
+from . import formal_verification as formal
 from . import orchestrator, reasoning, review, shadow, state, website
 from .discovery import ROOT, today
+
+
+def proof_runner():
+    """Start the pinned Lean inside the real sandbox. Tool paths alone cannot show it works."""
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            version = formal.isolated(Path(tmp), [])(["lean", "--version"]).strip()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return dict(ready=False, reason=str(error))
+    return dict(ready=True, lean=version)
+
+
+def replay(check, *inputs):
+    """Show why a replay stopped. These checks read only the files named by the user."""
+    try:
+        return check(*inputs)
+    except (KeyError, ValueError) as error:
+        raise RuntimeError(f"Replay did not pass: {error}") from error
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"Replay unfinished: a step exceeded {error.timeout:.0f} seconds. "
+                           "This says nothing about the proof.") from error
 
 
 def doctor():
     tools = {
         name: shutil.which(name)
-        for name in ["elan", "lake", "lean", "bwrap", "gh", "z3", "pdflatex"]
+        for name in ["uv", "git", "bwrap", "prlimit", "systemd-run"]
     }
     return dict(
         tools=tools,
+        proof_runner=proof_runner(),
         credentials={
             k: bool(os.getenv(k))
             for k in (
@@ -180,13 +205,13 @@ def main():
 
         if not args.record or not args.manifest_sha256 or args.dry_run:
             parser.error("recheck-edition needs --record and --manifest-sha256")
-        return edition.recheck_directory(args.record, args.manifest_sha256)
+        return replay(edition.recheck_directory, args.record, args.manifest_sha256)
     if args.command == "recheck-study":
         from .study import study
 
         if not (args.plan and args.archive and args.audit) or args.dry_run:
             parser.error("recheck-study needs --plan, --archive and --audit")
-        return study(args.plan, args.archive, args.audit, ROOT / "build/studies")
+        return replay(study, args.plan, args.archive, args.audit, ROOT / "build/studies")
     if args.command == "shadow":
         return shadow.rehearse(ROOT / "build/dry-run")
     if args.command == "doctor":

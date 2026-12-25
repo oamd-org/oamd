@@ -115,6 +115,15 @@ class Edition(unittest.TestCase):
             self.assertEqual(result["declarations"],2)
             self.assertEqual(result["targets"],["bound"])
             self.assertFalse((self.root / "unused").exists())
+        with patch.dict(os.environ, {"OAMD_DATA":str(self.root / "unused")}, clear=True), \
+                patch.object(sys,"argv",args), patch.object(study,"verify") as run:
+            source = root / "lean/Main.lean"
+            saved = source.read_bytes()
+            source.write_bytes(saved + b" ")
+            with self.assertRaisesRegex(RuntimeError, "lean/Main.lean"):
+                main()
+            source.write_bytes(saved)
+            run.assert_not_called()
         with patch.object(study,"verify") as run:
             with self.assertRaises(ValueError):
                 edition.recheck_directory(root, "0"*64)

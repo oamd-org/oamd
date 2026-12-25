@@ -161,10 +161,10 @@ def isolated(work, log):
     tool = Path.home() / ".elan/toolchains" / VERSION.replace("/", "--").replace(":", "---")
     packages = LEAN / ".lake/packages"
     if not (tool / "bin/leanchecker").is_file() or not (tool / "bin/lean").is_file():
-        raise FileNotFoundError("pinned Lean and leanchecker unavailable")
+        raise FileNotFoundError("pinned Lean and leanchecker unavailable. Run bin/bootstrap.")
     manifest = LEAN / "lake-manifest.json"
     if not manifest.exists() or not (packages / "mathlib/.lake/build/lib/lean/Mathlib").is_dir():
-        raise FileNotFoundError("pinned Mathlib cache unavailable")
+        raise FileNotFoundError("pinned Mathlib cache unavailable. Run bin/bootstrap.")
     pinned = json.loads(manifest.read_text())["packages"]
     if not any(p["name"] == "mathlib" and p["rev"] == REV for p in pinned):
         raise ValueError("wrong Mathlib revision")
@@ -255,7 +255,10 @@ def isolated(work, log):
             text = out.read(250000).decode(errors="replace")
         log.extend(["$ " + " ".join(cmd), text, f"exit {r.returncode}"])
         if r.returncode or "warning:" in text or "error:" in text:
-            raise ValueError("isolated check failed: " + cmd[0])
+            detail = next((line.strip() for line in text.splitlines() if line.strip()), "no output")
+            raise ValueError(
+                f"isolated check failed: {cmd[0]} (exit {r.returncode}): {detail[:300]}"
+            )
         return text
 
     return invoke

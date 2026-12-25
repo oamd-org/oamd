@@ -231,10 +231,11 @@ def recheck_directory(root, expected):
     """Recheck an immutable record under a trusted parent. No project code is imported."""
     from .tree import check_tree
 
-    require(valid_digest(expected) and root.is_absolute() and root.is_dir()
-            and not root.is_symlink(), "invalid record or digest")
+    require(valid_digest(expected), "the manifest digest must be 64 lower-case hex characters")
+    require(root.is_absolute() and root.is_dir() and not root.is_symlink(),
+            "the record must be an absolute path to a real directory")
     sums = study.read_file(root / "SHA256SUMS", 65536)
-    require(digest(sums) == expected, "wrong revision or manifest")
+    require(digest(sums) == expected, "SHA256SUMS does not match the expected manifest digest")
     files = {"SHA256SUMS": sums}
     remaining = 32 * study.MIB
     for line in sums.decode("ascii").splitlines():
@@ -248,7 +249,7 @@ def recheck_directory(root, expected):
             path = path / part
             require(not path.is_symlink(), "link in path")
         data = study.read_file(path, min(8 * study.MIB, remaining))
-        require(digest(data) == sha, "file mismatch")
+        require(digest(data) == sha, "file differs from its manifest: " + name)
         remaining -= len(data)
         files[name] = data
     check_tree(root, files)
