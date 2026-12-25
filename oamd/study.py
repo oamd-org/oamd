@@ -122,13 +122,14 @@ def validate(raw, archive, audit):
     return plan, files
 
 
-def screen(source):
+def screen(source, name="the Lean source"):
     # Early diagnostics only. An arbitrary metaprogram cannot be qualified by text filters.
-    require(not re.search(
+    word = re.search(
         r"\b(sorry|sorryAx|admit|axiom|native_decide|run_cmd|unsafe|"
         r"implemented_by|extern|initialize|elab_rules|macro_rules)\b",
         source.decode("utf-8"),
-    ), "unsupported Lean declaration")
+    )
+    require(not word, f"unsupported Lean declaration in {name}: {word and word[0]}")
 
 
 def audited(names, output):
@@ -154,7 +155,7 @@ def verify(main, audit, names):
         (work / "Main.lean").write_bytes(main)
         run = formal.isolated(work, log)
         run(["lean", "-o", "Main.olean", "Main.lean"])
-        obj = read_file(work / "Main.olean", 16 * MIB)
+        obj = read_file(work / "Main.olean", formal.FILE_BYTES)
     # Reset the writable sandbox for each step. No generated build scripts or plugins.
     def run_clean(args, name=None, src=None):
         with tempfile.TemporaryDirectory() as tmp:

@@ -5,7 +5,7 @@ import json
 import re
 from html import escape
 
-from . import preflight, rehearsal, rehearsal_queue, snapshots, study
+from . import preflight, published, rehearsal, rehearsal_queue, snapshots, study
 from .article import article
 from .receipt import load_verified
 from .study import digest, manifest, require
@@ -227,15 +227,17 @@ def recheck(files):
     return digest(files["SHA256SUMS"])
 
 
-def recheck_directory(root, expected):
-    """Recheck an immutable record under a trusted parent. No project code is imported."""
+def recheck_directory(root, expected=None, say=lambda line: None):
+    """Recheck a study folder under a trusted parent. No project code is imported."""
     from .tree import check_tree
 
-    require(valid_digest(expected), "the manifest digest must be 64 lower-case hex characters")
+    require(expected is None or valid_digest(expected),
+            "the manifest digest must be 64 lower-case hex characters")
     require(root.is_absolute() and root.is_dir() and not root.is_symlink(),
-            "the record must be an absolute path to a real directory")
+            f"{root} is not a study folder")
+    require((root / "SHA256SUMS").is_file(), "missing file: SHA256SUMS")
     sums = study.read_file(root / "SHA256SUMS", 65536)
-    require(digest(sums) == expected, "SHA256SUMS does not match the expected manifest digest")
+    require(expected in (None, digest(sums)), "SHA256SUMS does not match the expected manifest digest")
     files = {"SHA256SUMS": sums}
     remaining = 32 * study.MIB
     for line in sums.decode("ascii").splitlines():
@@ -248,12 +250,17 @@ def recheck_directory(root, expected):
             require(study.SEGMENT.fullmatch(part) and not part.endswith("."), "bad path")
             path = path / part
             require(not path.is_symlink(), "link in path")
+        require(path.is_file(), "missing file: " + name)
         data = study.read_file(path, min(8 * study.MIB, remaining))
         require(digest(data) == sha, "file differs from its manifest: " + name)
         remaining -= len(data)
         files[name] = data
     check_tree(root, files)
+    require("metadata.json" in files, "missing file: metadata.json")
     meta = rehearsal.record(files["metadata.json"])
+    if meta.get("format") != "oamd-edition-v1":
+        return published.check(files, say)
+    require(expected is not None, "this earlier layout needs --manifest-sha256")
     row = _entry(meta["id"], files, expected)
     report = rehearsal.record(files["verification/report.json"])
     require(meta["format"] == "oamd-edition-v1" and meta["targets"] == report["targets"],

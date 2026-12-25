@@ -21,8 +21,13 @@ REV = tomllib.loads((LEAN / "lakefile.toml").read_text())["require"][0]["rev"]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 # These stop runaway processes. They play no part in deciding whether a proof is valid.
 # A fresh replay repeats every imported Mathlib proof and can need several minutes.
-CPU_SECONDS = 1200
-WALL_SECONDS = 1800
+CPU_SECONDS = 3600
+WALL_SECONDS = 3600
+FILE_BYTES = 64 * 1024 * 1024
+
+
+class Stopped(ValueError):
+    """The system killed a step, usually at a time or memory limit. This is no verdict."""
 
 
 def digest(path):
@@ -161,7 +166,11 @@ def validate(item, source):
         raise ValueError("noncanonical proof or declaration")
 
 
-def isolated(work, log):
+def isolated(work, log, warnings=False):
+    """Return a function that runs one command in the sandbox.
+
+    Any warning fails the check unless `warnings` is set. A placeholder always fails it.
+    """
     tool = Path.home() / ".elan/toolchains" / VERSION.replace("/", "--").replace(":", "---")
     packages = LEAN / ".lake/packages"
     if not (tool / "bin/leanchecker").is_file() or not (tool / "bin/lean").is_file():
@@ -184,7 +193,7 @@ def isolated(work, log):
         "--property=CPUQuota=200%",
         "/usr/bin/prlimit",
         f"--cpu={CPU_SECONDS}",
-        "--fsize=16777216",
+        f"--fsize={FILE_BYTES}",
         "--nofile=256",
         "--",
         "/usr/bin/bwrap",
@@ -258,8 +267,13 @@ def isolated(work, log):
             out.seek(0)
             text = out.read(250000).decode(errors="replace")
         log.extend(["$ " + " ".join(cmd), text, f"exit {r.returncode}"])
-        if r.returncode or "warning:" in text or "error:" in text:
+        warned = "warning:" in text and not (warnings and "sorry" not in text)
+        if r.returncode or warned or "error:" in text:
             detail = next((line.strip() for line in text.splitlines() if line.strip()), "no output")
+            # 137 and 152 are how the shell reports a kill and a processor-time limit.
+            if r.returncode in (-9, -24, 137, 152):
+                raise Stopped(f"{cmd[0]} was stopped before it finished (exit {r.returncode}). "
+                              "A time or memory limit was probably reached.")
             raise ValueError(
                 f"isolated check failed: {cmd[0]} (exit {r.returncode}): {detail[:300]}"
             )

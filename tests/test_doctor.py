@@ -3,25 +3,29 @@ import unittest
 from unittest.mock import patch
 
 from oamd import __main__ as cli
+from oamd import formal_verification as formal
+from oamd import published
 
 
 class DoctorTests(unittest.TestCase):
     def test_reports_the_sandbox_result(self):
-        with patch.object(cli.formal, "isolated", return_value=lambda cmd: "Lean (version 4)\n"):
-            self.assertEqual(cli.proof_runner(), dict(ready=True, lean="Lean (version 4)"))
+        with patch.object(formal, "isolated", return_value=lambda cmd: "Lean (version 4)\n"):
+            self.assertEqual(published.runner(), dict(ready=True, lean="Lean (version 4)"))
         for error in (FileNotFoundError("no toolchain"), ValueError("no user session"),
                       subprocess.TimeoutExpired("lean", 300)):
-            with self.subTest(error=error), patch.object(cli.formal, "isolated", side_effect=error):
-                result = cli.proof_runner()
+            with self.subTest(error=error), patch.object(formal, "isolated", side_effect=error):
+                result = published.runner()
                 self.assertFalse(result["ready"])
                 self.assertIn(str(error), result["reason"])
 
-    def test_replay_timeout_is_not_a_verdict(self):
-        def slow():
-            raise subprocess.TimeoutExpired("lean", 300)
+    def test_an_interrupted_check_is_not_a_failure(self):
+        for error in (subprocess.TimeoutExpired("lean", 300), formal.Stopped("killed"),
+                      FileNotFoundError("no toolchain")):
+            def stop(error=error):
+                raise error
 
-        with self.assertRaisesRegex(RuntimeError, "says nothing about the proof"):
-            cli.replay(slow)
+            with self.subTest(error=error), self.assertRaises(published.NotChecked):
+                cli.replay(stop)
 
 
 if __name__ == "__main__":

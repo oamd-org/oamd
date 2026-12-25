@@ -71,14 +71,14 @@ def _walk(root, tree):
         with os.scandir(path) as scan:
             entries = list(scan)
 
+        extra = sorted(entry.name for entry in entries if entry.name not in node)
+        if extra:
+            raise ValueError(f"unexpected file or folder: {extra[0]!r}")
         if len(entries) != len(node):
-            raise ValueError("extra or missing directory entry")
+            raise ValueError("missing directory entry")
 
         for entry in entries:
             name = entry.name
-            if name not in node:
-                raise ValueError("unexpected directory entry")
-
             child = node[name]
             child_info = entry.stat(follow_symlinks=False)
             child_path = os.path.join(path, name)

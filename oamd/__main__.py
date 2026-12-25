@@ -6,35 +6,27 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
 import tomllib
 from pathlib import Path
 
 from . import formal_verification as formal
-from . import orchestrator, reasoning, review, shadow, state, website
+from . import orchestrator, published, reasoning, review, shadow, state, website
 from .discovery import ROOT, today
 
 
-def proof_runner():
-    """Start the pinned Lean inside the real sandbox. Tool paths alone cannot show it works."""
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            version = formal.isolated(Path(tmp), [])(["lean", "--version"]).strip()
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        return dict(ready=False, reason=str(error))
-    return dict(ready=True, lean=version)
-
-
 def replay(check, *inputs):
-    """Show why a replay stopped. These checks read only the files named by the user."""
+    """Separate a study that fails from a check that could not run or finish."""
     try:
         return check(*inputs)
-    except (KeyError, ValueError) as error:
-        raise RuntimeError(f"Replay did not pass: {error}") from error
+    except (formal.Stopped, FileNotFoundError) as error:
+        raise published.NotChecked(str(error)) from error
     except subprocess.TimeoutExpired as error:
-        raise RuntimeError(f"Replay unfinished: a step exceeded {error.timeout:.0f} seconds. "
-                           "This says nothing about the proof.") from error
+        raise published.NotChecked(f"a step exceeded {error.timeout:.0f} seconds") from error
+    except KeyError as error:
+        raise published.Failed(f"missing entry {error}") from error
+    except ValueError as error:
+        raise published.Failed(str(error)) from error
 
 
 def doctor():
@@ -44,7 +36,7 @@ def doctor():
     }
     return dict(
         tools=tools,
-        proof_runner=proof_runner(),
+        proof_runner=published.runner(),
         credentials={
             k: bool(os.getenv(k))
             for k in (
@@ -203,9 +195,13 @@ def main():
     if args.command == "recheck-edition":
         from . import edition
 
-        if not args.record or not args.manifest_sha256 or args.dry_run:
-            parser.error("recheck-edition needs --record and --manifest-sha256")
-        return replay(edition.recheck_directory, args.record, args.manifest_sha256)
+        if not args.record or args.dry_run:
+            parser.error("recheck-edition needs --record")
+        result = replay(edition.recheck_directory, args.record.absolute(), args.manifest_sha256,
+                        lambda line: print(line, file=sys.stderr, flush=True))
+        if result.get("scope") == "formal-replay-only":  # the earlier oamd-edition-v1 layout
+            return result
+        return published.summary(result, bool(args.manifest_sha256))
     if args.command == "recheck-study":
         from .study import study
 
@@ -346,9 +342,15 @@ def main():
 if __name__ == "__main__":
     try:
         result = main()
-        print(json.dumps(result, indent=2))
+        print(result if isinstance(result, str) else json.dumps(result, indent=2))
         if isinstance(result, dict) and result.get("state") == "FAILED":
             sys.exit(1)
+    except published.Failed as exc:
+        print("FAIL:", exc, file=sys.stderr)
+        sys.exit(1)
+    except published.NotChecked as exc:
+        print("NOT CHECKED:", exc, "This says nothing about the proof.", file=sys.stderr)
+        sys.exit(2)
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error) as exc:
         print(
             type(exc).__name__,
