@@ -307,7 +307,8 @@ def main():
             if args.command == "cycle":
                 if cfg["publish"] is not False:
                     raise RuntimeError(
-                        "Public operation has not been qualified. Publishing is disabled."
+                        "This version cannot publish. Set publish = false in "
+                        "configuration/operation.toml."
                     )
                 if cfg["mode"] == "research":
                     last = db.execute(

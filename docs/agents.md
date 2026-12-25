@@ -9,7 +9,7 @@ There is no provider signup or model API key required by the harness.
 ## Who is my PI?
 
 The coding agent you appoint in your project is your PI. For example,
-open the checkout in Codex and ask it to investigate the cost of losing
+open the checkout in Claude Code or Codex and ask it to investigate the cost of losing
 two consecutive measurements. Ask for a short handover before stopping.
 In a fresh session, ask the agent to read the handover and resume from
 the last checked statement. A new session cannot assume it has seen
@@ -82,7 +82,7 @@ file. The selected file replaces the entire mapping. Invalid settings
 stop the command. Run `bin/oamd models` again and check the mode, source
 and all four routes. With one queue `bin/oamd claim` selects it automatically.
 With several, use `bin/oamd claim --provider builder` or the relevant route.
-The [mailbox example](../README.md#connect-your-ai) shows how to complete
+The [mailbox example](pipeline.md#connect-your-ai) shows how to complete
 a ticket. Give a worker only its specific task. Check the returned work.
 
 ## Switching and handover

@@ -1,5 +1,6 @@
 # "benchmark" runs offline. "research" enables metadata queries and a supervised offline reasoning queue after qualification.
 mode = "benchmark"
+# This version cannot publish. The controller refuses to run if this is true.
 publish = false
 sources = ["arxiv", "crossref"]
 max_failures = 3

@@ -1,167 +1,126 @@
 # OAMD · Open Autonomous Mathematical Discovery
 
-A research harness for theorem discovery, exact checks and reproducibility.
-Start with [instructions for your AI](START.md). Bring your own research
-agent or work through the CLI. This checkout supports the supervised
-algebraic pipeline and [independent replay of reviewed Lean projects](docs/studies.md).
-The publication switch is disabled during development. See the
-[mathematical protocol](docs/methodology.md).
+OAMD helps you do mathematical research with your own AI coding agent and
+check the results with [Lean](https://lean-lang.org), a program that verifies
+formal proofs. Your agent does the thinking. OAMD gives it a method to
+follow, a record of the work and a sandbox that rechecks every proof.
 
-## Start with one AI account
+It is for people who already use a coding agent such as Claude Code or Codex
+and want to study a mathematical question, and for anyone who wants to
+recheck a published OAMD result on their own computer. Rechecking needs no
+AI account.
 
-Clone the framework and open the resulting directory in your coding agent.
+This is version 0.1.0, an early release. Expect rough edges.
+
+**What works today**
+
+- Rechecking a released OAMD study. One command confirms the files are
+  unaltered and runs its Lean proofs again.
+- Five worked examples of known results, from statement to checked proof.
+- One research pipeline for a narrow family: polynomial inequalities in three
+  variables that can be proved by writing a difference as a sum of squares.
+- Written instructions your agent can follow to run a study of its own.
+
+**What does not**
+
+- OAMD does not find theorems by itself. It never calls an AI model. It
+  stores questions and answers, and your agent supplies the answers.
+- The pipeline cannot handle mathematics outside that narrow family. Broader
+  studies are done by you and your agent, then checked with the replay tools.
+- There is no publishing command, so OAMD never puts your work online. Your
+  AI agent still sends what it reads to its own provider, and the research
+  pipeline sends search terms to arXiv and Crossref once you turn it on.
+- A passed check means Lean accepted the stated theorem. It does not mean the
+  result is new, important or reviewed by a person.
+- It has been tested only on Ubuntu 26.04 on an x86-64 machine. The proof
+  checks need Linux with systemd, so macOS and Windows are not supported.
+
+## Install
+
+You need Git, Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and
+Bubblewrap (`sudo apt install bubblewrap` on Ubuntu).
 
 ```sh
 git clone https://github.com/oamd-org/oamd.git
 cd oamd
+uv sync --locked
+bin/bootstrap
+bin/oamd doctor
 ```
 
-Tell the agent what you want to study. For example, start with this request.
+`bin/bootstrap` installs the pinned Lean version and the parts of the
+Mathlib library that the examples and released studies use. It needs no
+administrator rights. It downloads about 1 GB and uses about 7 GB of disk.
+It uses [elan](https://github.com/leanprover/elan), the Lean installer, if
+you have it. Otherwise it fetches Ubuntu's `elan` package into this folder.
+If that package is missing on your system, install elan first.
+
+In the `doctor` output, look for `"ready": true` under `proof_runner`. If it
+is false, the `reason` line says what to fix. Common causes are a skipped
+`bin/bootstrap`, a container or remote shell without a systemd user session,
+and a system policy that blocks Bubblewrap. Each check can use 3 GB of memory.
+
+## Recheck a released study
+
+Released studies are listed at [oamd-org.github.io](https://oamd-org.github.io/)
+and stored in [oamd-org/research](https://github.com/oamd-org/research).
+Pick a study and note two values from the
+[catalogue file](https://oamd-org.github.io/catalogue.json): its `id` and its
+`sha256`. The `sha256` is the fingerprint of the exact files you should get.
+From the `oamd` folder, fetch the study by its version tag and check it. Fill
+in the values for your study. If the catalogue gives a `version` above 1, use
+that number in the tag.
+
+```sh
+ID=OAMD-YYYY-NNNN
+EXPECTED=the-sha256-value-from-the-catalogue
+git clone --branch "$ID-v1" https://github.com/oamd-org/research.git ../oamd-research
+bin/oamd recheck-edition \
+  --record "$(realpath ../oamd-research)/research/$ID" \
+  --manifest-sha256 "$EXPECTED"
+```
+
+@@TIMING@@ A pass prints the study's
+main theorem names and `"replay": true`. Any changed, missing or extra file
+stops the check, and the message names the problem. Take the fingerprint from
+the website, never from the downloaded folder, or an altered copy could vouch
+for itself. The [edition guide](docs/editions.md#repeat-the-formal-checks-on-a-received-edition)
+explains what the check covers.
+
+## Start your own research
+
+Open the `oamd` folder in your coding agent and tell it what you want to
+study. For example:
 
 > Act as my principal investigator. Set up OAMD using this account, verify
 > the examples and investigate a small problem in mathematical optimisation.
 > Keep the work private and tell me what you established.
 
-The agent follows [START.md](START.md), runs the tools and maintains the
-research record. One account covers all roles by default. Independent
-review requires a separate context. If your agent cannot provide one,
-keep the result pending review. You can add a reviewer or a coding
-worker later by [discussing it with your PI or editing a file](docs/agents.md).
+The agent follows [START.md](START.md). One AI account is enough. A proof
+should also be reviewed in a separate session that has not seen the author's
+reasoning. If your agent cannot do that, the result stays marked as awaiting
+review. You can [add a second agent](docs/agents.md) later.
 
-Try the [worked reproduction](docs/first-result.md) to see a scalar
-control example, its exact proof and the failure checks. See the
-[contribution guide](CONTRIBUTING.md) to report a problem or propose
-a change. Private use requires no submission.
-
-## Local setup reference
-
-Use Python 3.12+ and uv. Run `uv sync --locked`, then `bin/oamd doctor`,
-`.venv/bin/python -m unittest discover` and `bin/oamd cycle --dry-run`. Open
-`build/dry-run/site/index.html`. A blocked Lean check leaves a draft.
-The provisioner `bin/bootstrap` targets Ubuntu with an accessible signed
-package index, network access and functioning unprivileged namespaces.
-The proof runner also needs Git, Bubblewrap, prlimit and a user systemd
-session. Run `bin/bootstrap` from the checkout to install the pinned Lean
-toolchain and fetch the selected Mathlib modules for the examples and
-study replays. It can also extend an older installation. Keep the committed
-Lake manifest. If a different study needs more modules, review their names
-and fetch them from the trusted checkout before running an isolated check.
-Never run dependency setup from a submitted archive.
-
-## Connect your AI
-
-The CLI stores tasks and replies in SQLite. Your AI reads a claimed
-task and supplies its answer. OAMD makes no calls to a model service.
-Use a persistent OAMD_DATA directory for each deployment. Set it to a
-fresh temporary directory in tests. A minimal manual exchange follows.
+To see a complete small example first, read the
+[worked reproduction](docs/first-result.md), or build all five examples:
 
 ```sh
-bin/oamd models
-bin/oamd enqueue --job INV-1 --role review < question.txt
-bin/oamd pending
-bin/oamd claim
-bin/oamd complete --ticket TICKET --model YOUR_MODEL < answer.txt
-bin/oamd status
+bin/oamd cycle --dry-run
 ```
 
-A claim reserves a single task. Pass the returned ticket exactly and use
-the actual model identifier. The single default route `research` handles
-screening, derivation, review and coding. Give reviewers a
-fresh context and follow the task's requested reply format. Rerun the
-cycle to consume the reply. If a worker is interrupted, inspect the
-ticket before recovery. Use `recover --ticket TICKET` after its lease
-expires and only when the previous worker has stopped.
+@@DRYRUN@@ Then open `build/dry-run/site/index.html`. A result shown as
+`blocked` means a tool was missing and the proof was not checked.
 
-To delegate, save the following example as `workers.toml` in the data
-directory or set OAMD_WORKERS to the path of an alternative file.
-For multiple routes, name the queue explicitly, e.g. `bin/oamd claim --provider referee`.
-Keep the same mapping while jobs are in progress. A permitted model list
-for a route is optional. A trailing asterisk permits a model prefix.
+## More
 
-```toml
-[routes]
-screen = "reader"
-derive = "solver"
-review = "referee"
-code = "builder"
+| Page | What it covers |
+|---|---|
+| [START.md](START.md) | Instructions for your AI agent |
+| [Scientific protocol](docs/methodology.md) | What counts as evidence, and the limits of each check |
+| [Pipeline operation](docs/pipeline.md) | Task mailbox, qualification and rehearsal commands |
+| [Study replays](docs/studies.md) | Checking your own Lean study outside the pipeline |
+| [Contributing](CONTRIBUTING.md) | Reporting a problem or proposing a change |
+| [Changelog](CHANGELOG.md) | What is in each version |
 
-[models]
-solver = ["my-solver-*"]
-```
-
-Use `bin/oamd models` to check the effective mapping before assigning work.
-A route identifies a queue. The operator supplies the model integration.
-Keep credentials out of the configuration, tasks and research files.
-
-## Two-repository rehearsal
-
-After a successful `bin/oamd cycle --dry-run`, run `bin/oamd shadow` to
-recheck all five reproduction packages. This uses two disposable local
-Git repositories, with no credentials or remotes. It records the archive,
-reopens the tag, builds the mirror and compares the bytes of every shared
-file. It deliberately alters a copy of a PDF to check that mismatches fail.
-Inspect `build/dry-run/shadow/report.json` and `snapshot.json`. The temporary
-commit identifiers are local evidence only. The files remain in the preview.
-No rehearsal can create a public release or enable publication.
-
-For research outside the algebraic generator, see the
-[private study workflow](docs/studies.md#assemble-a-private-collection-after-restart).
-The rehearsal-catalogue command rebuilds a local collection from
-independently pinned rehearsals after a database restore. It includes
-the written mathematics, MathML, proofs, replay logs and provenance.
-
-The [delivery protocol](docs/delivery.md) covers separate repositories,
-revision links, persistent retries and recovery. The public CLI switch
-is disabled during development. Do not deploy benchmark files.
-
-## Private qualification on Linux
-
-The verifier requires an active user systemd manager with cgroup limits,
-Bubblewrap user namespaces and the exact dependencies pinned in the Lake
-manifest. Each proof runs without network access in a temporary filesystem
-with the dependencies mounted read-only. The transient scope limits the
-worker to 96 tasks, 6 GiB and two CPU equivalents. The limits also include
-240 CPU seconds per process and a 300 second wall clock per command.
-
-Use `bin/oamd benchmark` for five private packages in `build/benchmark`.
-Use `bin/oamd qualify` on the host to run tests, those five proofs, four
-rejection controls, an offline repository rehearsal and a finite multiplier
-search with Lean proofs of the bound and uniform sharpness.
-Evidence is preserved in the data directory under `qualification/`.
-A failed or interrupted qualification disables research cycles. Changing
-the framework or pins invalidates the previous build fingerprint.
-The release switch remains off even when the verifier passes.
-
-For portability the controller generates a PDF and TeX source separately.
-The PDF is typeset directly by the harness. It does not certify a TeX build.
-The fixed benchmark search illustrates a known elementary estimate. It never
-generates a public identifier or release. Check `bin/oamd status` for the
-current build and `bin/oamd pending` for work awaiting a reply.
-
-## Screening and resumption
-
-The signal detector checks the surrounding abstract for author claims
-of resolution. It retains partial results and contextual snippets. A
-flag only identifies a passage worth examining. Check its source and
-record why the actual question remains open before requesting derivations.
-
-For an unscreened false positive, use
-`bin/oamd archive-lead --job FULL_JOB_KEY --reason "Specific reason based on the source"`.
-The caller must check the source first. The transaction archives only a
-DISCOVERED job and closes its unclaimed screen requests. An active or
-previously claimed request prevents this action. The initial data, PI
-decision, event history and existing usage remain inspectable. The same
-decision may be repeated safely after an interruption. This operation
-cannot grant a proof status or certify a candidate.
-
-During novelty screening the selected metadata records are saved with
-the verified job. A restart reuses this exact evidence while consuming a
-reply. A later assessment of newer literature is a separate decision.
-
-Each configured domain has a primary query and may include an array
-named `alternatives`. One visit per domain makes a pass. Successive
-passes select successive queries, wrapping at the end of that domain's
-list. A failed search keeps the cursor in place. Successful ingestion
-logs a SEARCH event with raw record count, signal count, new article
-count and distinct new job count. Retries deduplicate work. These are
-operational counts only and never indicate scientific novelty.
+OAMD is available under the [Apache License 2.0](LICENSE). Studies in the
+research repository carry their own licence files.

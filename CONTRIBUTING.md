@@ -30,7 +30,7 @@ For an actual report, give the revision and the observed output.
 Ask your agent to reproduce the issue with a small fixture, add a regression
 test, make the smallest useful change and explain any effect on proof
 checking, private data or publication. In a clean checkout with the
-[setup prerequisites](README.md#local-setup-reference), run
+[setup prerequisites](README.md#install), run
 
 ```sh
 export OAMD_DATA="$(mktemp -d)"

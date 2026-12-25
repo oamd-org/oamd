@@ -30,6 +30,7 @@ dependencies. Keep private material and credentials out of the checkout.
 
 ```sh
 uv sync --locked
+bin/bootstrap
 bin/oamd doctor
 bin/oamd models
 bin/oamd status
@@ -37,13 +38,23 @@ bin/oamd status
 bin/oamd cycle --dry-run
 ```
 
+`bin/bootstrap` downloads about 1 GB, so tell the user before running it.
+Continue once `doctor` shows `"ready": true` under `proof_runner`. If it is
+false, explain the reason it gives. Never report a blocked check as a pass.
+The dry run checks five proofs one after another and takes several minutes.
+
 Inspect the five reproduction reports in build/dry-run/research.
 Use [the worked example](docs/first-result.md) to walk a new user
 through the first statement, proof and limits of the check.
 A missing proof tool or isolation service leaves the work unverified.
-Use the provisioner and [qualification steps](README.md) on a supported
-host. Never run generated source directly on your host. The existing
-publisher remains disabled. Keep private studies separate from benchmarks.
+See the [install notes](README.md#install) and the
+[qualification steps](docs/pipeline.md#private-qualification-on-linux).
+Never run generated source directly on your host. This version has no
+publishing command, so everything you make stays local. Keep private
+studies separate from benchmarks.
+
+To check a study that OAMD has already released, follow
+[Recheck a released study](README.md#recheck-a-released-study).
 
 ## Choose the next scientific step
 
@@ -72,9 +83,10 @@ publisher remains disabled. Keep private studies separate from benchmarks.
 ## Select the path that fits the mathematics
 
 For the structured polynomial pilot, run `bin/oamd qualify` on a supported
-host, then choose research mode in configuration/operation.toml with
-publication disabled. Review the selected sources before allowing online
-intake. Follow the [mailbox commands](README.md) and repeat `bin/oamd cycle`
+host, then set `mode = "research"` in configuration/operation.toml. Leave
+`publish = false`, since the controller refuses to run otherwise. Review the
+selected sources before allowing online intake. Follow the
+[mailbox commands](docs/pipeline.md#connect-your-ai) and repeat `bin/oamd cycle`
 to advance durable jobs. An unsupported claim cannot be forced through
 the polynomial generator.
 

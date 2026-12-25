@@ -2,14 +2,15 @@
 
 ## Current status
 
-The portable framework supports an offline rehearsal. A separate HTTP
-transport is tested with in-memory GitHub endpoints. No hosted deployment
-is implied by either result. The CLI rejects production mode. Enabling
-publication requires a director decision and a qualified deployment.
+Version 0.1.0 has no publishing command. It can rehearse a release offline
+with `bin/oamd shadow`. The code that would talk to GitHub is tested only
+against in-memory stand-ins, and no command uses it. `bin/oamd cycle`
+refuses to run if `publish` is set to true.
+The rest of this page describes that code for anyone who builds on it.
 
 For arbitrary single-module Lean studies, see [edition checks](editions.md).
 Their validator accepts a separately reviewed set of distribution files
-and retains both statement checks. The public CLI path remains disabled.
+and retains both statement checks. No CLI command publishes them.
 
 ## What a revision contains
 
