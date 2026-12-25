@@ -1,8 +1,16 @@
 [project]
 name = "oamd"
 version = "0.1.0"
+description = "Mathematical research with your own AI coding agent, checked in Lean"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["sympy==1.14.0", "mpmath==1.3.0"]
+
+[project.urls]
+Homepage = "https://oamd-org.github.io/"
+Repository = "https://github.com/oamd-org/oamd"
 
 [tool.uv]
 package = false
