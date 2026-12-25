@@ -2,7 +2,7 @@ import hashlib
 import json
 import unittest
 
-from oamd.rehearsal import history, VERSION, REV
+from oamd.rehearsal import REV, VERSION, history
 
 
 class HistoryTests(unittest.TestCase):

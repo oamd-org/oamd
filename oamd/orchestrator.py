@@ -25,10 +25,11 @@ def build_id():
     return state.fingerprint([p.read_text() for p in sorted(files)])
 
 
-def benchmark(folder):
+def benchmark(folder, say=lambda line: None):
     items = []
     for i in range(5):
         item = discovery.reproduction(i)
+        say(f"Example {i + 1} of 5: {item['title']}")
         publisher.package(folder / "research" / item["id"], item)
         items.append(item)
     result = dict(
@@ -256,9 +257,9 @@ def advance(db, key, stage, d, config, folder):
     raise RuntimeError("release disabled or unqualified")
 
 
-def cycle(db, config, folder):
+def cycle(db, config, folder, say=lambda line: None):
     if config["mode"] == "benchmark":
-        return benchmark(folder / "benchmark")
+        return benchmark(folder / "benchmark", say)
     if config["mode"] != "research" or not qualified(db):
         raise RuntimeError("research requires qualification")
     if not 1 <= config["max_failures"] <= 5 or not 0 <= config["max_repairs"] <= 3:

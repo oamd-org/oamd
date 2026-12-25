@@ -1,19 +1,56 @@
 #!/bin/sh
-# Non-root setup. APT checks the downloaded package against its signed index.
+# Install the pinned Python packages, Lean and Mathlib. No root needed. Safe to run again.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$(readlink -f "$0")")/.."
+step() { printf '\n[%s of 4] %s\n' "$1" "$2"; }
+
+# Name everything that is missing at once, before any long download.
+missing=""
+need() { command -v "$1" >/dev/null || missing="$missing
+  $1: $2"; }
+need git "sudo apt install git"
+need curl "sudo apt install curl"
+need bwrap "sudo apt install bubblewrap"
+need uv "see https://docs.astral.sh/uv/getting-started/installation/"
+if [ -n "$missing" ]; then
+    echo "Please install these first, then run bin/bootstrap again:$missing" >&2
+    exit 1
+fi
+if [ ! -d /run/systemd/system ]; then
+    echo "Warning: systemd is not running here. OAMD will install, but it cannot check proofs." >&2
+fi
+if [ ! -d lean/.lake/packages/mathlib/.lake/build ]; then
+    free=$(($(df -Pk . | awk 'NR==2 {print $4}') / 1000000))
+    echo "This downloads about 1.2 GB and uses about 12 GB of disk. You have $free GB free."
+fi
+
+step 1 "Python packages"
 uv sync --locked
+
 export PATH="$PWD/.cache/tools/usr/bin:$HOME/.elan/bin:$PATH"
 if ! command -v elan >/dev/null; then
+    if ! command -v apt-get >/dev/null; then
+        echo "Please install elan, the Lean installer, then run bin/bootstrap again:" >&2
+        echo "  https://github.com/leanprover/elan" >&2
+        exit 1
+    fi
+    # APT checks the downloaded package against its signed index.
     mkdir -p .cache/tools
     (cd .cache/tools
      apt-get -o Acquire::Retries=1 download elan
      dpkg-deb --extract ./elan_*.deb .)
 fi
+
 cd lean
-elan run --install "$(cat lean-toolchain)" lean --version
-if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$(cat lean-toolchain)" lake update; fi
+version="$(cat lean-toolchain)"
+step 2 "Lean ($version)"
+elan run --install "$version" lean --version
+if [ ! -e lake-manifest.json ]; then MATHLIB_NO_CACHE_ON_UPDATE=1 elan run "$version" lake update; fi
+
+step 3 "Mathlib, the mathematics library. This is the long download."
 # Fetch the whole compiled library, so any study pinned to this Mathlib can be checked.
-elan run "$(cat lean-toolchain)" lake exe cache get
+elan run "$version" lake exe cache get
 cd ..
+
+step 4 "Self-test"
 exec bin/oamd doctor

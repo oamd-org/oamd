@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from oamd import preflight, rehearsal_queue as queue, study, study_queue
+from oamd import preflight, study, study_queue
+from oamd import rehearsal_queue as queue
 from oamd.__main__ import backup, main
 from oamd.article import article
 from tests import test_rehearsal_queue as qr

@@ -18,7 +18,7 @@ class AgentRoutes(unittest.TestCase):
         return subprocess.run([str(ROOT/"bin"/"oamd"), *args], input=stdin, text=True, capture_output=True, env=e, timeout=15)
 
     def ok(self, args, data, stdin=None, workers=None):
-        p = self.call(args, data, stdin, workers)
+        p = self.call([*args, "--json"], data, stdin, workers)
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout)
 

@@ -1,10 +1,11 @@
 """Synthetic decisions and simulated Lean only. No external effects."""
+import unittest
 from copy import deepcopy
 from pathlib import Path
-import unittest
 from unittest.mock import patch
 
-from oamd import edition, edition_review as er, reasoning, study
+from oamd import edition, reasoning, study
+from oamd import edition_review as er
 from oamd.__main__ import backup
 from oamd.study import digest, manifest
 from tests import test_edition, test_preflight

@@ -1,5 +1,10 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")/.."
-export PATH="$PWD/.cache/tools/usr/bin:$PATH"
+OAMD_CWD="$PWD" # paths on the command line are relative to where you are
+cd "$(dirname "$(readlink -f "$0")")/.."
+export OAMD_CWD PATH="$PWD/.cache/tools/usr/bin:$PATH"
+if [ ! -x .venv/bin/python ]; then
+    echo "OAMD is not set up yet. Run this first: $PWD/bin/bootstrap" >&2
+    exit 127
+fi
 exec .venv/bin/python -m oamd "$@"

@@ -2,7 +2,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from oamd import rehearsal as r, study
+from oamd import rehearsal as r
+from oamd import study
 from tests import test_study
 
 

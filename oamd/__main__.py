@@ -1,4 +1,3 @@
-import argparse
 import fcntl
 import json
 import os
@@ -10,8 +9,19 @@ import time
 import tomllib
 from pathlib import Path
 
+from . import (
+    __version__,
+    commands,
+    orchestrator,
+    published,
+    reasoning,
+    review,
+    shadow,
+    show,
+    state,
+    website,
+)
 from . import formal_verification as formal
-from . import orchestrator, published, reasoning, review, shadow, state, website
 from .discovery import ROOT, today
 
 
@@ -35,6 +45,7 @@ def doctor():
         for name in ["uv", "git", "bwrap", "prlimit", "systemd-run"]
     }
     return dict(
+        oamd=__version__,
         tools=tools,
         proof_runner=published.runner(),
         optional_keys={"OPENALEX_API_KEY": bool(os.getenv("OPENALEX_API_KEY"))},
@@ -78,7 +89,20 @@ def revise(db, identifier, kind, reason):
 
 
 def main():
+    return run(commands.parse(sys.argv[1:]))
+
+
+def ask(what):
+    """Read standard input, and say so when a person is at the keyboard."""
+    if sys.stdin.isatty():
+        print(f"Type or paste the {what}, then press Enter and Ctrl-D.", file=sys.stderr)
+    return sys.stdin
+
+
+def run(args):
     os.umask(0o077)
+    if args.command is None:
+        return commands.OVERVIEW.rstrip()
     workers = os.getenv("OAMD_WORKERS")
     folder = Path(os.getenv("OAMD_DATA") or Path.home() / "data/oamd").expanduser().resolve()
     local = folder / "workers.toml"
@@ -88,89 +112,15 @@ def main():
     try:
         reasoning.configure(settings)
     except (OSError, ValueError) as error:
-        raise RuntimeError("Invalid or unreadable worker configuration. Check "
-                           "OAMD_WORKERS or the data directory's workers.toml.") from error
-    parser = argparse.ArgumentParser(description="OAMD research controller")
-    parser.add_argument(
-        "command",
-        choices=[
-            "doctor",
-            "shadow",
-            "recheck-study",
-            "recheck-edition",
-            "rehearse-study",
-            "study-enqueue",
-            "study-next",
-            "study-list",
-            "rehearsal-enqueue",
-            "rehearsal-next",
-            "rehearsal-list",
-            "rehearsal-catalogue",
-            "rehearsal-inventory",
-            "benchmark",
-            "empty-site",
-            "status",
-            "models",
-            "enqueue",
-            "archive-lead",
-            "pending",
-            "claim",
-            "complete",
-            "recover",
-            "qualify",
-            "cycle",
-            "backup",
-            "retry-delivery",
-            "correct",
-            "retract",
-        ],
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="offline benchmark and site preview only"
-    )
-    parser.add_argument("--plan", type=Path)
-    parser.add_argument("--archive", type=Path)
-    parser.add_argument("--record", type=Path)
-    parser.add_argument("--manifest-sha256")
-    parser.add_argument("--audit", type=Path)
-    parser.add_argument("--expanded", type=Path)
-    parser.add_argument("--correspondence", type=Path)
-    parser.add_argument("--seal", type=Path)
-    parser.add_argument("--seal-sha256")
-    parser.add_argument("--study-sha256")
-    parser.add_argument("--id")
-    parser.add_argument("--reason")
-    parser.add_argument("--job")
-    parser.add_argument("--role", choices=reasoning.ROUTES)
-    parser.add_argument("--provider", choices=sorted(set(reasoning.ROUTES.values())))
-    parser.add_argument("--ticket")
-    parser.add_argument("--model")
-    parser.add_argument("--input-tokens", type=int)
-    parser.add_argument("--output-tokens", type=int)
-    args = parser.parse_args()
-    if args.command == "enqueue" and not (args.job and args.role):
-        parser.error("enqueue needs --job and --role")
-    if args.command == "claim" and not args.provider:
-        providers = set(reasoning.ROUTES.values())
-        if len(providers) != 1:
-            parser.error("claim needs --provider when multiple routes are configured")
-        args.provider = next(iter(providers))
-    if args.command in {"complete", "recover"} and not args.ticket:
-        parser.error("missing --ticket")
-    if args.command == "complete" and not args.model:
-        parser.error("missing --model")
+        raise RuntimeError(f"Invalid or unreadable worker configuration in {settings}: "
+                           f"{show.problem(error)}") from error
+    if args.command == "claim":
+        queues = sorted(set(reasoning.ROUTES.values()))
+        if not args.provider and len(queues) == 1:
+            args.provider = queues[0]
+        if args.provider not in queues:
+            commands.fail("claim", "choose a queue with --provider: " + ", ".join(queues))
     cfg = tomllib.loads((ROOT / "configuration/operation.toml").read_text())
-    if args.command.startswith(("study-", "rehearsal-")) and args.dry_run:
-        parser.error("study commands cannot use --dry-run")
-    if args.command in ("rehearsal-catalogue", "rehearsal-inventory") and not args.plan:
-        parser.error(f"{args.command} needs --plan with saved evidence pins")
-    if args.command == "study-enqueue" and not (args.plan and args.archive and args.audit):
-        parser.error("study-enqueue needs --plan, --archive and --audit")
-    if args.command == "rehearsal-enqueue" and not all((
-        args.study_sha256, args.expanded, args.correspondence, args.seal, args.seal_sha256
-    )):
-        parser.error("rehearsal-enqueue needs --study-sha256 --expanded "
-                     "--correspondence --seal --seal-sha256")
     if args.command in ("study-list", "rehearsal-list"):
         from . import study_queue
 
@@ -179,38 +129,37 @@ def main():
         from . import rehearsal
 
         paths = (args.plan, args.archive, args.audit, args.expanded, args.correspondence, args.seal)
-        if args.dry_run or not all(paths) or not args.seal_sha256:
-            parser.error("rehearse-study needs --plan --archive --audit --expanded "
-                         "--correspondence --seal --seal-sha256")
         return rehearsal.run(*paths, args.seal_sha256, ROOT / "build/rehearsals")
-    if args.command == "recheck-edition":
+    if args.command == "recheck":
         from . import edition
 
-        if not args.record or args.dry_run:
-            parser.error("recheck-edition needs --record")
-        result = replay(edition.recheck_directory, args.record.absolute(), args.manifest_sha256,
-                        lambda line: print(line, file=sys.stderr, flush=True))
+        with show.Progress() as say:
+            result = replay(edition.recheck_directory, args.record.absolute(),
+                            args.manifest_sha256, say)
+        if args.json:
+            return dict(result, verdict="PASS", compared=bool(args.manifest_sha256))
         if result.get("scope") == "formal-replay-only":  # the earlier oamd-edition-v1 layout
             return result
         return published.summary(result, bool(args.manifest_sha256))
     if args.command == "recheck-study":
         from .study import study
 
-        if not (args.plan and args.archive and args.audit) or args.dry_run:
-            parser.error("recheck-study needs --plan, --archive and --audit")
         return replay(study, args.plan, args.archive, args.audit, ROOT / "build/studies")
     if args.command == "shadow":
+        if not (ROOT / "build/dry-run/site/catalogue.json").exists():
+            raise RuntimeError("There is no dry run to rehearse yet. "
+                               "Run bin/oamd cycle --dry-run first.")
         return shadow.rehearse(ROOT / "build/dry-run")
     if args.command == "doctor":
         return doctor()
     if args.dry_run or args.command == "benchmark":
-        return orchestrator.benchmark(
-            ROOT / ("build/dry-run" if args.dry_run else "build/benchmark")
-        )
+        build = ROOT / ("build/dry-run" if args.dry_run else "build/benchmark")
+        with show.Progress() as say:
+            return dict(orchestrator.benchmark(build, say), folder=str(build))
     if args.command == "empty-site":
         site = ROOT / "build/public"
         if (site / "research").exists():
-            raise RuntimeError("use a clean build/public")
+            raise RuntimeError("build/public already holds studies. Move it away first.")
         website.render(site, [], {}, preview=False, repo="oamd-org/research")
         from .sitecheck import check_site
 
@@ -269,7 +218,7 @@ def main():
             if args.command == "enqueue":
                 return {
                     "request": reasoning.enqueue(
-                        db, args.job, args.role, sys.stdin.read(reasoning.INPUT_BYTES + 1)
+                        db, args.job, args.role, ask("task").read(reasoning.INPUT_BYTES + 1)
                     )
                 }
             if args.command == "pending":
@@ -277,7 +226,7 @@ def main():
             if args.command == "claim":
                 return reasoning.claim(db, args.provider)
             if args.command == "complete":
-                reply = sys.stdin.read(64001)
+                reply = ask("answer").read(64001)
                 if len(reply) > 64000:
                     raise ValueError("oversized reply")
                 reasoning.complete(
@@ -306,7 +255,11 @@ def main():
                         db.execute(
                             "INSERT OR REPLACE INTO settings VALUES('backup_day',?)", (today(),)
                         )
-                return orchestrator.cycle(db, cfg, folder)
+                with show.Progress() as say:
+                    result = orchestrator.cycle(db, cfg, folder, say)
+                if "reproductions" in result:
+                    result["folder"] = str(folder / "benchmark")
+                return result
             if args.command in ("correct", "retract"):
                 return revise(
                     db,
@@ -330,25 +283,36 @@ def main():
             db.close()
 
 
-if __name__ == "__main__":
+def start():
+    args = commands.parse(sys.argv[1:])
     try:
-        result = main()
-        print(result if isinstance(result, str) else json.dumps(result, indent=2))
-        if isinstance(result, dict) and result.get("state") == "FAILED":
-            sys.exit(1)
-    except published.Failed as exc:
-        print("FAIL:", exc, file=sys.stderr)
-        sys.exit(1)
-    except published.NotChecked as exc:
-        print(f"NOT CHECKED: {str(exc).rstrip('.')}. This says nothing about the study.",
-              file=sys.stderr)
-        sys.exit(2)
-    except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error) as exc:
-        print(
-            type(exc).__name__,
-            str(exc)
-            if isinstance(exc, (RuntimeError, OSError))
-            else "check configuration or job logs",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        result = run(args)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            print(show.render(args.command, result))
+        return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0
+    except published.Failed as error:
+        verdict, code, extra = "FAIL", 1, ""
+        reason = str(error)
+        if args.command == "recheck":
+            extra = show.nearby(args.record)
+        show.report(verdict, reason, "red", extra)
+    except published.NotChecked as error:
+        verdict, code = "NOT CHECKED", 2
+        reason = str(error).rstrip(".")
+        show.report(verdict, f"{reason}. This says nothing about the study.", "yellow")
+    except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error,
+            subprocess.SubprocessError) as error:
+        show.report("Error", show.problem(error), "red")
+        return 1
+    except KeyboardInterrupt:
+        print("\nStopped before the end. No result was reached.", file=sys.stderr)
+        return 130
+    if args.json:
+        print(json.dumps(dict(verdict=verdict, reason=reason), indent=2))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(start())

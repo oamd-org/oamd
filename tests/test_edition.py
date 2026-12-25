@@ -97,6 +97,7 @@ class Edition(unittest.TestCase):
     def test_recheck_folder(self):
         import os
         import sys
+
         from oamd.__main__ import main
 
         root = self.root / "record"
