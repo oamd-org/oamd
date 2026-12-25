@@ -27,7 +27,7 @@ def reproduction(i):
             "Compute the exact drop in a scalar Lyapunov function.",
             "The identity alone does not assert stability.",
             "S. Boyd, Linear quadratic Lyapunov theory",
-            "https://web.stanford.edu/class/ee363/notes/lq-lyap-notes.pdf",
+            "https://ee363.stanford.edu/archive/notes/lq-lyap-notes.pdf",
         ),
         (
             "Midpoint gap for the square",
@@ -57,7 +57,7 @@ def reproduction(i):
             "Track energy under the unnormalised sum and difference transform.",
             "Two real samples only.",
             "MIT OpenCourseWare, Haar wavelet handout",
-            "https://ocw.mit.edu/courses/18-327-wavelets-filter-banks-and-applications-spring-2003/ecc72430047edfe3b4121d333958cc13_Handout9.pdf",
+            "https://ocw.mit.edu/courses/18-327-wavelets-filter-banks-and-applications-spring-2003/resources/handout9/",
         ),
         (
             "Variance of a sum of two variables",

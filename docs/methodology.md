@@ -12,10 +12,10 @@ supply context, not a claim that the source states this exact special case.
 
 | Domain | Algebraic test | Context |
 |---|---|---|
-| Control | Scalar one-step Lyapunov decrement | [Boyd](https://web.stanford.edu/class/ee363/notes/lq-lyap-notes.pdf) |
+| Control | Scalar one-step Lyapunov decrement | [Boyd](https://ee363.stanford.edu/archive/notes/lq-lyap-notes.pdf) |
 | Optimisation | Squared loss midpoint gap | [Boyd and Vandenberghe](https://web.stanford.edu/~boyd/cvxbook/) |
 | Graphs | Triangle edge energy | [Spielman](https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf) |
-| Signals | Two-sample Haar energy | [MIT OpenCourseWare](https://ocw.mit.edu/courses/18-327-wavelets-filter-banks-and-applications-spring-2003/ecc72430047edfe3b4121d333958cc13_Handout9.pdf) |
+| Signals | Two-sample Haar energy | [MIT OpenCourseWare](https://ocw.mit.edu/courses/18-327-wavelets-filter-banks-and-applications-spring-2003/resources/handout9/) |
 | Probability | Covariance correction to variance addition | [ProbabilityCourse](https://www.probabilitycourse.com/chapter6/6_1_2_sums_random_variables.php) |
 
 The additional search in `build/benchmark/search.json` attempts to maximise
@@ -62,7 +62,7 @@ the elementary two-edge path estimate, deliberately excluded from discovery coun
 
 ## Before expansion
 
-Measure useful, non-equivalent results per subscription period including failures.
+Measure useful, non-equivalent results per unit of effort, counting failures.
 Add adversarial examples from known papers where a weaker statement is easy
 to formalise or the candidate follows immediately by substitution. Require
 the screening model to reject these before broadening the proof language.
