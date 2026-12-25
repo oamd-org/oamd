@@ -71,6 +71,8 @@ class PublishedTests(unittest.TestCase):
         self.assertTrue(text.startswith("PASS OAMD-2026-0042 version 1"))
         self.assertIn("not compared with the website", text)
         self.assertNotIn("not compared", published.summary(result, True))
+        self.assertIn("5 theorems (1 written in Main.lean",
+                      published.summary(dict(result, theorems=5), True))
         self.assertIn("status is retracted", published.summary(dict(result, status="retracted"), True))
 
     def test_records_are_compared_before_lean_runs(self):
