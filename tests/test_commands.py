@@ -28,15 +28,25 @@ class CommandLine(unittest.TestCase):
     def call(self, *words, cwd=ROOT, stdin=""):
         env = dict(os.environ, OAMD_DATA=str(self.root / "data"))
         env.pop("OAMD_WORKERS", None)
-        return subprocess.run([str(ROOT / "bin/oamd"), *words], capture_output=True, text=True,
-                              env=env, cwd=cwd, input=stdin, timeout=60)
+        return subprocess.run(
+            [str(ROOT / "bin/oamd"), *words],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=cwd,
+            input=stdin,
+            timeout=60,
+        )
 
     def start(self, *words):
         """Run in this process, so that parts can be replaced. Return exit code and output."""
         out, err = io.StringIO(), io.StringIO()
-        with patch.object(sys, "argv", ["oamd", *words]), \
-                patch.dict(os.environ, {"OAMD_DATA": str(self.root / "data")}), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            patch.object(sys, "argv", ["oamd", *words]),
+            patch.dict(os.environ, {"OAMD_DATA": str(self.root / "data")}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             code = cli.start()
         return code, out.getvalue(), err.getvalue()
 
@@ -79,13 +89,24 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(run.returncode, 1)
             self.assertIn("FAIL: missing file: lost.txt", run.stderr)
         run = self.call("recheck", str(self.root))
-        self.assertIn("holds 1 studies", run.stderr)
+        self.assertIn("This is a collection", run.stderr)
         self.assertIn(str(study), run.stderr)
 
     def test_verdicts(self):
         study = str(self.root)
-        passed = dict(id="X", version=1, title="A \033[2Jtitle", status="published", files=1, theorems=1,
-                      written=1, targets=1, axioms=[], replay=True, sha256="0")
+        passed = dict(
+            id="X",
+            version=1,
+            title="A \033[2Jtitle",
+            status="published",
+            files=1,
+            theorems=1,
+            written=1,
+            targets=1,
+            axioms=[],
+            replay=True,
+            sha256="0",
+        )
         with patch("oamd.edition.recheck_directory", return_value=passed):
             code, out, _ = self.start("recheck", study)
             self.assertEqual(code, 0)
@@ -93,12 +114,16 @@ class CommandLine(unittest.TestCase):
             self.assertNotIn("\033", out)
             code, out, _ = self.start("recheck", study, "--json")
             self.assertEqual((code, json.loads(out)["verdict"]), (0, "PASS"))
-        for error, code, verdict in ((ValueError("wrong axiom"), 1, "FAIL"),
-                                     (OSError("no disk"), 2, "NOT CHECKED")):
+        for error, code, verdict in (
+            (ValueError("wrong axiom"), 1, "FAIL"),
+            (OSError("no disk"), 2, "NOT CHECKED"),
+        ):
             with patch("oamd.edition.recheck_directory", side_effect=error):
                 self.assertEqual(self.start("recheck", study)[:2], (code, ""))
                 got, out, err = self.start("--json", "recheck", study)
-                self.assertEqual((got, json.loads(out)), (code, dict(verdict=verdict, reason=str(error))))
+                self.assertEqual(
+                    (got, json.loads(out)), (code, dict(verdict=verdict, reason=str(error)))
+                )
                 self.assertTrue(err.startswith(f"{verdict}: {error}"))
 
     def test_errors_say_what_to_do(self):
@@ -106,11 +131,17 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("bin/oamd pending", run.stderr)
         self.assertNotIn("BudgetError", run.stderr)
-        for error in (KeyboardInterrupt(), subprocess.CalledProcessError(3, ["lean"]),
-                      BlockingIOError(11, "busy"), KeyError("name")):
+        for error in (
+            KeyboardInterrupt(),
+            subprocess.CalledProcessError(3, ["lean"]),
+            BlockingIOError(11, "busy"),
+            KeyError("name"),
+        ):
             with self.subTest(error=error), patch.object(cli, "run", side_effect=error):
                 code, out, err = self.start("status")
-                self.assertEqual((code, out), (130 if isinstance(error, KeyboardInterrupt) else 1, ""))
+                self.assertEqual(
+                    (code, out), (130 if isinstance(error, KeyboardInterrupt) else 1, "")
+                )
                 self.assertGreater(len(err), 20)
 
     def test_mailbox_in_plain_text(self):
@@ -130,8 +161,13 @@ class CommandLine(unittest.TestCase):
 class Output(unittest.TestCase):
     def test_doctor(self):
         tools = dict.fromkeys(("uv", "git", "bwrap", "prlimit", "systemd-run"), "/usr/bin/x")
-        result = dict(oamd="1", tools=tools, python="3.12", free_gib=50,
-                      proof_runner=dict(ready=True, lean="Lean (version 4.37.0, x86_64)"))
+        result = dict(
+            oamd="1",
+            tools=tools,
+            python="3.12",
+            free_gib=50,
+            proof_runner=dict(ready=True, lean="Lean (version 4.37.0, x86_64)"),
+        )
         self.assertIn("Ready. Proofs can be checked", show.render("doctor", result))
         for reason, expected in (
             ("Failed to connect to user scope bus via local transport", "systemd user session"),
@@ -139,7 +175,9 @@ class Output(unittest.TestCase):
             ("bwrap: Creating new namespace failed", "system policy"),
             ("pinned Mathlib cache unavailable. Run bin/bootstrap.", "Run bin/bootstrap"),
         ):
-            result.update(tools=dict(tools, bwrap=None), proof_runner=dict(ready=False, reason=reason))
+            result.update(
+                tools=dict(tools, bwrap=None), proof_runner=dict(ready=False, reason=reason)
+            )
             text = show.render("doctor", result)
             self.assertIn("Not ready.", text)
             self.assertIn("missing  Bubblewrap", text)
@@ -147,16 +185,25 @@ class Output(unittest.TestCase):
             self.assertIn(expected, text)
 
     def test_blocked_examples_are_not_called_failures(self):
-        text = show.render("cycle", dict(reproductions=5, verified=3, blocked=2, failed=0, folder="b"))
+        text = show.render(
+            "cycle", dict(reproductions=5, verified=3, blocked=2, failed=0, folder="b")
+        )
         self.assertIn("verified 3 of 5", text)
         self.assertIn("2 could not be checked", text)
         self.assertNotIn("failed", text)
 
     def test_queues(self):
-        row = dict(id=1, name="LOCAL-01", state="CHECKED", sha256="ab", message=None,
-                   result=dict(evidence="cd"))
-        text = show.render("study-list", [row, dict(row, state="FAILED", result=None,
-                                                    message="replay_failed")])
+        row = dict(
+            id=1,
+            name="LOCAL-01",
+            state="CHECKED",
+            sha256="ab",
+            message=None,
+            result=dict(evidence="cd"),
+        )
+        text = show.render(
+            "study-list", [row, dict(row, state="FAILED", result=None, message="replay_failed")]
+        )
         self.assertIn("studies/cd/index.html", text)
         self.assertIn("bin/oamd recheck-study", text)
         self.assertEqual(show.render("study-list", []), "The queue is empty.")
@@ -165,15 +212,19 @@ class Output(unittest.TestCase):
         self.assertIn("ab", show.render("rehearsal-enqueue", row))
 
     def test_unknown_results_are_still_readable(self):
-        self.assertEqual(show.render("retract", dict(id="X", queued=None, published=False)),
-                         "  id         X\n  queued     -\n  published  no")
+        self.assertEqual(
+            show.render("retract", dict(id="X", queued=None, published=False)),
+            "  id         X\n  queued     -\n  published  no",
+        )
 
     def test_colour_is_only_for_terminals(self):
         with patch.dict(os.environ, {"TERM": "xterm"}):
             os.environ.pop("NO_COLOR", None)
             self.assertEqual(show.paint("PASS all", "green", io.StringIO()), "PASS all")
-            self.assertEqual(show.paint("NOT CHECKED: a", "yellow", Terminal()),
-                             "\033[1;33mNOT CHECKED\033[0m: a")
+            self.assertEqual(
+                show.paint("NOT CHECKED: a", "yellow", Terminal()),
+                "\033[1;33mNOT CHECKED\033[0m: a",
+            )
             os.environ["NO_COLOR"] = "1"
             self.assertEqual(show.paint("PASS all", "green", Terminal()), "PASS all")
 

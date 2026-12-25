@@ -17,48 +17,92 @@ from pathlib import Path
 from .commands import STUDY
 
 FETCH = "git clone https://github.com/oamd-org/research.git ../oamd-research"
+AGENT = (
+    "Something around OAMD, probably your coding agent, runs commands in a sandbox of its own,\n"
+    "and the proof sandbox cannot start inside it. Allow this command to run outside the\n"
+    "agent's sandbox, or run it in your own terminal."
+)
 # The first matching fragment of a message decides which next step is suggested.
 ADVICE = (
     ("Run bin/bootstrap", ""),
-    ("user scope bus", "Lean runs inside your systemd user session, and there is none here. Containers\n"
-     "have none, and neither does a shell opened with su or sudo. Log in to this computer\n"
-     "directly, at the screen or over SSH, and try again."),
+    ("local transport: Operation not permitted", AGENT),
+    ("No usable temporary directory", AGENT),
+    (
+        "Read-only file system",
+        "Nothing can be written there. A coding agent often allows writing only "
+        "inside the\nproject. Allow this command to run outside the agent's sandbox, or set "
+        "OAMD_DATA to a\nfolder that it may use.",
+    ),
+    (
+        "user scope bus",
+        "Lean runs inside your systemd user session, and there is none here. Containers\n"
+        "have none, and neither does a shell opened with su or sudo. Log in to this computer\n"
+        "directly, at the screen or over SSH, and try again.",
+    ),
     ("execute /usr/bin/bwrap", "Install Bubblewrap. On Ubuntu: sudo apt install bubblewrap"),
     ("/usr/bin/systemd-run", "The proof checks need Linux with systemd."),
-    ("bwrap:", "Bubblewrap could not start its sandbox. Usually a system policy forbids\n"
-     "unprivileged user namespaces. OAMD never runs a proof without the sandbox, so ask\n"
-     "whoever manages this computer."),
-    ("is not a study folder", f"To fetch the published studies: {FETCH}\n"
-     f"Then name one of them:          bin/oamd recheck {STUDY}"),
+    (
+        "bwrap:",
+        "Bubblewrap could not start its sandbox. Usually a system policy forbids\n"
+        "unprivileged user namespaces. OAMD never runs a proof without the sandbox, so ask\n"
+        "whoever manages this computer.",
+    ),
+    (
+        "is not a study folder",
+        f"To fetch the published studies: {FETCH}\n"
+        f"Then name one of them:          bin/oamd recheck {STUDY}",
+    ),
     ("missing file: SHA256SUMS", f"Name the folder of one study, for example {STUDY}"),
-    ("unexpected file or folder", "The folder holds something that is not part of the study. "
-     "Remove it or use a fresh copy."),
-    ("file differs from its manifest", "This file is not the one the study lists. If you edited it, "
-     "use a fresh copy.\nIf you did not, please report it: https://github.com/oamd-org/research/issues"),
+    (
+        "unexpected file or folder",
+        "The folder holds something that is not part of the study. Remove it or use a fresh copy.",
+    ),
+    (
+        "file differs from its manifest",
+        "This file is not the one the study lists. If you edited it, "
+        "use a fresh copy.\nIf you did not, please report it: https://github.com/oamd-org/research/issues",
+    ),
     ("expected manifest digest", "Check that the value belongs to this study and this version."),
-    ("other Lean or Mathlib versions", "This version of OAMD can only check studies made with the "
-     "versions in its lean folder."),
-    ("research requires qualification", "Run bin/oamd qualify first. To see worked examples instead, "
-     "run bin/oamd cycle --dry-run."),
-    ("no queued request", "Nothing is waiting in this queue. To see every open task: bin/oamd pending"),
+    (
+        "other Lean or Mathlib versions",
+        "This version of OAMD can only check studies made with the versions in its lean folder.",
+    ),
+    (
+        "research requires qualification",
+        "Run bin/oamd qualify first. To see worked examples instead, run bin/oamd cycle --dry-run.",
+    ),
+    (
+        "no queued request",
+        "Nothing is waiting in this queue. To see every open task: bin/oamd pending",
+    ),
     ("a mailbox ticket is active", "One task is handled at a time. To see it: bin/oamd pending"),
-    ("awaiting supervised mailbox reply", "A task needs an answer first. Take it with bin/oamd claim, "
-     "hand in the answer with\nbin/oamd complete, then run this command again."),
-    ("no expired active ticket", "A ticket can be released six hours after it was claimed. "
-     "To see when: bin/oamd pending"),
+    (
+        "awaiting supervised mailbox reply",
+        "A task needs an answer first. Take it with bin/oamd claim, "
+        "hand in the answer with\nbin/oamd complete, then run this command again.",
+    ),
+    (
+        "no expired active ticket",
+        "A ticket can be released six hours after it was claimed. To see when: bin/oamd pending",
+    ),
     ("unknown ticket", "To see the open tickets: bin/oamd pending"),
-    ("model does not match", "The worker settings limit which models may answer. To see them: "
-     "bin/oamd models"),
+    (
+        "model does not match",
+        "The worker settings limit which models may answer. To see them: bin/oamd models",
+    ),
     ("worker configuration", "docs/agents.md shows a complete example of the file."),
-    ("unreviewed input digest", "The digests in the plan are not those of these files. "
-     "Compare them with sha256sum."),
+    (
+        "unreviewed input digest",
+        "The digests in the plan are not those of these files. Compare them with sha256sum.",
+    ),
 )
 
 
 def clean(text):
     """Drop terminal control codes. Text from a study must not be able to imitate a verdict."""
-    return "".join(c if c.isprintable() or c in "\n\t" else " " if c.isspace() else "\N{REPLACEMENT CHARACTER}"
-                   for c in str(text))
+    return "".join(
+        c if c.isprintable() or c in "\n\t" else " " if c.isspace() else "\ufffd" for c in str(text)
+    )
 
 
 def paint(text, colour, stream):
@@ -67,7 +111,7 @@ def paint(text, colour, stream):
         return text
     word = re.match(r"NOT CHECKED|Not ready|\w+", text)
     code = {"green": 32, "red": 31, "yellow": 33}[colour]
-    return f"\033[1;{code}m{word[0]}\033[0m{text[word.end():]}" if word else text
+    return f"\033[1;{code}m{word[0]}\033[0m{text[word.end() :]}" if word else text
 
 
 def advice(message):
@@ -76,16 +120,28 @@ def advice(message):
 
 def nearby(folder):
     """Name a study inside a folder that holds several, such as the whole collection."""
-    found = sorted({path.parent for pattern in ("*/SHA256SUMS", "*/*/SHA256SUMS")
-                    for path in Path(folder).glob(pattern)})
-    return f"This folder holds {len(found)} studies. Name one of them, for example\n{os.path.normpath(found[0])}" if found else ""
+    found = sorted(
+        {
+            path.parent
+            for pattern in ("*/SHA256SUMS", "*/*/SHA256SUMS")
+            for path in Path(folder).glob(pattern)
+        }
+    )
+    if not found:
+        return ""
+    return (
+        "This is a collection, not one study. Name a study inside it, for example\n"
+        + os.path.normpath(found[0])
+    )
 
 
 def problem(error):
     """One readable sentence for an error, without its Python type."""
     if isinstance(error, BlockingIOError):
-        return ("Another OAMD command is using this data folder. Wait for it to finish.\n"
-                "study-list and rehearsal-list work in the meantime.")
+        return (
+            "Another OAMD command is using this data folder. Wait for it to finish.\n"
+            "study-list and rehearsal-list work in the meantime."
+        )
     if isinstance(error, sqlite3.Error):
         return f"The database in the data folder could not be used: {error}"
     if isinstance(error, subprocess.TimeoutExpired):
@@ -123,7 +179,8 @@ class Progress:
 
     def __call__(self, line):
         self.close()
-        print(f"{self.elapsed()}  {clean(line)}", file=self.stream, flush=True)
+        text = clean(line).replace("\n", "\n" + " " * 8)
+        print(f"{self.elapsed()}  {text}", file=self.stream, flush=True)
         if self.stream.isatty():
             self.done.clear()
             self.ticker = threading.Thread(target=self.tick, daemon=True)
@@ -155,13 +212,20 @@ def table(rows, indent="  "):
     """Align every column except the last."""
     rows = [[str(cell) for cell in row] for row in rows]
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]) - 1)] if rows else []
-    return "\n".join((indent + "  ".join(
-        [cell.ljust(width) for cell, width in zip(row, widths, strict=False)] + [row[-1]])).rstrip()
-        for row in rows)
+    return "\n".join(
+        (
+            indent
+            + "  ".join(
+                [cell.ljust(width) for cell, width in zip(row, widths, strict=False)] + [row[-1]]
+            )
+        ).rstrip()
+        for row in rows
+    )
 
 
 def fields(result):
     """The fallback for commands that mostly serve scripts."""
+
     def plain(value):
         if isinstance(value, bool) or value is None:
             return {True: "yes", False: "no", None: "-"}[value]
@@ -171,43 +235,69 @@ def fields(result):
 
 
 def doctor(result):
-    names = {"uv": ("uv", "install it from https://docs.astral.sh/uv/"),
-             "git": ("Git", "sudo apt install git"),
-             "bwrap": ("Bubblewrap", "sudo apt install bubblewrap"),
-             "prlimit": ("prlimit", "part of the util-linux package"),
-             "systemd-run": ("systemd", "the proof checks need Linux with systemd")}
-    rows = [("ok" if path else "missing", names[tool][0], path or names[tool][1])
-            for tool, path in result["tools"].items()]
+    names = {
+        "uv": ("uv", "install it from https://docs.astral.sh/uv/"),
+        "git": ("Git", "sudo apt install git"),
+        "bwrap": ("Bubblewrap", "sudo apt install bubblewrap"),
+        "prlimit": ("prlimit", "part of the util-linux package"),
+        "systemd-run": ("systemd", "the proof checks need Linux with systemd"),
+    }
+    rows = [
+        ("ok" if path else "missing", names[tool][0], path or names[tool][1])
+        for tool, path in result["tools"].items()
+    ]
     runner = result["proof_runner"]
     version = re.search(r"version ([^,)]+)", runner.get("lean", ""))
-    rows += [("ok", "Python", result["python"]),
-             ("ok" if runner["ready"] else "failed", "Lean",
-              f"{version[1] if version else runner['lean']}, started inside the sandbox"
-              if runner["ready"] else "did not start inside the sandbox"),
-             ("", "Disk", f"{result['free_gib']} GiB free. A full installation uses about 12 GB.")]
+    rows += [
+        ("ok", "Python", result["python"]),
+        (
+            "ok" if runner["ready"] else "failed",
+            "Lean",
+            f"{version[1] if version else runner['lean']}, started inside the sandbox"
+            if runner["ready"]
+            else "did not start inside the sandbox",
+        ),
+        ("", "Disk", f"{result['free_gib']} GiB free. A full installation uses about 12 GB."),
+    ]
     if runner["ready"]:
         end = paint("Ready. Proofs can be checked on this computer.", "green", sys.stdout)
         end += f"\nNext: bin/oamd recheck {STUDY}"
     else:
         end = paint("Not ready. Proofs cannot be checked here yet.", "yellow", sys.stdout)
-        end = "\n".join(filter(None, [end, "Reason: " + runner["reason"], advice(runner["reason"])]))
+        end = "\n".join(
+            filter(None, [end, "Reason: " + runner["reason"], advice(runner["reason"])])
+        )
     return f"OAMD {result['oamd']}\n\n{table(rows)}\n\n{end}"
 
 
 def status(result):
-    modes = {"benchmark": "benchmark (offline examples only)",
-             "research": "research (searches arXiv and Crossref)"}
-    rows = [("Data folder", result["data"]), ("Mode", modes.get(result["mode"], result["mode"])),
-            ("Qualified", "yes" if result["qualified"] else "no, so research cycles are disabled. "
-             "See bin/oamd qualify --help"),
-            ("Publishing", "on, which this version refuses" if result["publish_enabled"] else "off")]
+    modes = {
+        "benchmark": "benchmark (offline examples only)",
+        "research": "research (searches arXiv and Crossref)",
+    }
+    rows = [
+        ("Data folder", result["data"]),
+        ("Mode", modes.get(result["mode"], result["mode"])),
+        (
+            "Qualified",
+            "yes"
+            if result["qualified"]
+            else "no, so research cycles are disabled. See bin/oamd qualify --help",
+        ),
+        ("Publishing", "on, which this version refuses" if result["publish_enabled"] else "off"),
+    ]
     if result.get("initialized") is False:
         return table(rows, "") + "\n\nNothing has been recorded yet."
     mail = result["mailbox"]
-    rows += [("Tasks", f"{mail['queued']} without an answer, {mail['active']} claimed, "
-              f"{mail['replies']} answered"),
-             ("Articles seen", result["literature_screened"]),
-             ("Proofs", f"{result['proofs_found']} found, {result['verifications']} verified")]
+    rows += [
+        (
+            "Tasks",
+            f"{mail['queued']} without an answer, {mail['active']} claimed, "
+            f"{mail['replies']} answered",
+        ),
+        ("Articles seen", result["literature_screened"]),
+        ("Proofs", f"{result['proofs_found']} found, {result['verifications']} verified"),
+    ]
     from .state import STATES
 
     text = table(rows, "")
@@ -216,89 +306,147 @@ def status(result):
         text += "\n\nInvestigations by state\n" + table(jobs)
     if result["last_events"]:
         text += "\n\nLatest events\n" + table(
-            (stamp(at), state.replace("_", " ").lower(), key[:12]) for key, state, _, at in result["last_events"])
+            (stamp(at), state.replace("_", " ").lower(), key[:12])
+            for key, state, _, at in result["last_events"]
+        )
     return text
 
 
 def models(result):
-    solo = "One queue handles every role." if result["mode"] == "solo" else "The roles use different queues."
-    source = {"default": "the default", "OAMD_WORKERS": "the file named in OAMD_WORKERS",
-              "workers.toml": "workers.toml in the data folder"}[result["source"]]
-    rows = [(role, queue, "any model" if queue not in result["models"]
-             else "only " + ", ".join(result["models"][queue])) for role, queue in result["routes"].items()]
-    return (f"{solo} The settings are {source}.\n\n" + table([("role", "queue", "allowed"), *rows])
-            + "\n\nA queue is only a name. OAMD calls no model. docs/agents.md shows how to change this.")
+    solo = (
+        "One queue handles every role."
+        if result["mode"] == "solo"
+        else "The roles use different queues."
+    )
+    source = {
+        "default": "the default",
+        "OAMD_WORKERS": "the file named in OAMD_WORKERS",
+        "workers.toml": "workers.toml in the data folder",
+    }[result["source"]]
+    rows = [
+        (
+            role,
+            queue,
+            "any model"
+            if queue not in result["models"]
+            else "only " + ", ".join(result["models"][queue]),
+        )
+        for role, queue in result["routes"].items()
+    ]
+    return (
+        f"{solo} The settings are {source}.\n\n"
+        + table([("role", "queue", "allowed"), *rows])
+        + "\n\nA queue is only a name. OAMD calls no model. docs/agents.md shows how to change this."
+    )
 
 
 def task(result):
-    return (table([("Ticket", result["ticket"]), ("Job", result["job"]), ("Role", result["role"]),
-                   ("Reserved", "until " + stamp(result["expires_at"]))], "")
-            + f"\n\n----- task -----\n{result['prompt'].rstrip()}\n----- end of task -----\n\n"
-            f"Hand in the answer:\n  bin/oamd complete --ticket {result['ticket']} --model MODEL < answer.txt")
+    return (
+        table(
+            [
+                ("Ticket", result["ticket"]),
+                ("Job", result["job"]),
+                ("Role", result["role"]),
+                ("Reserved", "until " + stamp(result["expires_at"])),
+            ],
+            "",
+        )
+        + f"\n\n----- task -----\n{result['prompt'].rstrip()}\n----- end of task -----\n\n"
+        f"Hand in the answer:\n  bin/oamd complete --ticket {result['ticket']} "
+        "--model MODEL < answer.txt"
+    )
 
 
 def pending(result):
     if not result:
         return "No task is waiting for an answer."
     rows = [("role", "queue", "state", "job")]
-    rows += [(row["role"], row["provider"], f"claimed, ticket {row['ticket']}, reserved until "
-              f"{stamp(row['expires_at'])}" if row["ticket"] else "waiting", row["job"]) for row in result]
+    rows += [
+        (
+            row["role"],
+            row["provider"],
+            f"claimed, ticket {row['ticket']}, reserved until {stamp(row['expires_at'])}"
+            if row["ticket"]
+            else "waiting",
+            row["job"],
+        )
+        for row in result
+    ]
     return table(rows) + "\n\nTo take the next one: bin/oamd claim"
 
 
 def examples(result):
     if "reproductions" not in result:
         if "waiting" in result:
-            return (f"Investigations waiting for an answer: {result['waiting']}. "
-                    "To see the tasks: bin/oamd pending")
+            return (
+                f"Investigations waiting for an answer: {result['waiting']}. "
+                "To see the tasks: bin/oamd pending"
+            )
         if "state" in result:
             return f"Investigation {result['job'][:12]} is now: {result['state'].replace('_', ' ').lower()}."
         return fields(result)
     lines = [f"Lean verified {result['verified']} of {result['reproductions']} known results."]
     if result["blocked"]:
-        lines.append(f"{result['blocked']} could not be checked, because a tool was missing or was stopped. "
-                     "That says\nnothing about the proofs. To find out why: bin/oamd doctor")
+        lines.append(
+            f"{result['blocked']} could not be checked, because a tool was missing or was stopped. "
+            "That says\nnothing about the proofs. To find out why: bin/oamd doctor"
+        )
     if result["failed"]:
-        lines.append(f"{result['failed']} failed. Read verification/build.log in the folder of each example.")
+        lines.append(
+            f"{result['failed']} failed. Read verification/build.log in the folder of each example."
+        )
     if result.get("folder"):
         lines.append(f"To read them, open {result['folder']}/site/index.html")
     return "\n".join(lines)
 
 
 def rehearsed(result):
-    return (f"The offline release rehearsal succeeded for {result['records']} records.\n"
-            f"The archive and the website agree on all {result['shared_files']} shared files, and a "
-            "damaged PDF was rejected.\nNothing was published. The report is build/dry-run/shadow/report.json.")
+    return (
+        f"The offline release rehearsal succeeded for {result['records']} records.\n"
+        f"The archive and the website agree on all {result['shared_files']} shared files, and a "
+        "damaged PDF was rejected.\n"
+        "Nothing was published. The report is build/dry-run/shadow/report.json."
+    )
 
 
 def qualified(result):
     controls = ", ".join(result["negative_controls"])
-    return (f"Qualified. Lean verified {result['verified']} of {result['reproductions']} known results.\n"
-            f"Every bad proof was rejected: {controls}.\n"
-            f"The evidence is in {result.get('evidence', 'a temporary folder')}.\n"
-            "This allows research cycles for exactly this version of the code. Publishing stays off.")
+    return (
+        f"Qualified. Lean verified {result['verified']} of {result['reproductions']} known results.\n"
+        f"Every bad proof was rejected: {controls}.\n"
+        f"The evidence is in {result.get('evidence', 'a temporary folder')}.\n"
+        "This allows research cycles for exactly this version of the code. Publishing stays off."
+    )
 
 
 def study(result):
     axioms = sorted({axiom for names in result["axioms"].values() for axiom in names})
-    return "\n".join([
-        f"Lean accepted the {result['targets']} named theorems. A fresh kernel replay agreed.",
-        "Axioms used: " + (", ".join(axioms) or "none") + ".",
-        f"The private page is {result['preview']}/index.html",
-        "This does not show that the result is new or that the written text is right."])
+    return "\n".join(
+        [
+            f"Lean accepted the {result['targets']} named theorems. A fresh kernel replay agreed.",
+            "Axioms used: " + (", ".join(axioms) or "none") + ".",
+            f"The private page is {result['preview']}/index.html",
+            "This does not show that the result is new or that the written text is right.",
+        ]
+    )
 
 
 def queue(kind):
     def row(item):
-        lines = [f"{item['id']}  {item.get('name', '')}  {item['state'].lower()}".replace("    ", "  ")]
+        lines = [
+            f"{item['id']}  {item.get('name', '')}  {item['state'].lower()}".replace("    ", "  ")
+        ]
         digest = item.get("sha256") or item.get("study_sha256")
         lines.append(f"   study digest  {digest}")
         if item["result"]:
-            lines.append(f"   evidence      {kind}/{item['result']['evidence']}/index.html in the data folder")
+            page = f"{kind}/{item['result']['evidence']}/index.html"
+            lines.append(f"   evidence      {page} in the data folder")
         if item["message"]:
             lines.append(f"   message       {item['message'].replace('_', ' ')}")
         if item["message"] == "replay_failed":
-            lines.append("   To see the reason, run bin/oamd recheck-study with the same three files.")
+            lines.append(
+                "   To see the reason, run bin/oamd recheck-study with the same three files."
+            )
         return "\n".join(lines)
 
     def render(result):
@@ -310,10 +458,17 @@ def queue(kind):
 
 
 RENDER = {
-    "doctor": doctor, "status": status, "models": models, "claim": task, "pending": pending,
-    "cycle": examples, "benchmark": examples, "shadow": rehearsed, "qualify": qualified,
+    "doctor": doctor,
+    "status": status,
+    "models": models,
+    "claim": task,
+    "pending": pending,
+    "cycle": examples,
+    "benchmark": examples,
+    "shadow": rehearsed,
+    "qualify": qualified,
     "recheck-study": study,
-    "enqueue": lambda r: f"Added. The task number is {r['request'][:12]}.\nTo take the next task: bin/oamd claim",
+    "enqueue": lambda r: "The task is stored.\nTo take the next task: bin/oamd claim",
     "complete": lambda r: "The answer is recorded and the ticket is closed.",
     "recover": lambda r: "The ticket is released. The task can be claimed again.",
     "archive-lead": lambda r: "The lead is set aside, with your reason.",

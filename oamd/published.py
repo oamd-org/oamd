@@ -115,8 +115,8 @@ def check(files, say):
     missing = sorted(set(meta["targets"]) - theorems)
     require(not missing, "main results missing from the Lean proof: " + ", ".join(missing)[:300])
     require(theorems == set(report["axioms"]), "the theorems differ from those listed in report.json")
-    say("Replaying every proof, Mathlib's included, in a fresh Lean kernel. "
-        "This is the slow step and can take ten minutes or more.")
+    say("Replaying every proof in a fresh Lean kernel, Mathlib's included.\n"
+        "This is the slow step. It can take ten minutes or more.")
     text = step(["leanchecker", "--fresh", "-v", "Main"], {"Main.olean": compiled})
     require("replaying Main with --fresh" in text, "the kernel replay left no record")
     return dict(id=meta["id"], version=meta.get("version"), title=meta.get("title"),
@@ -133,8 +133,8 @@ def summary(result, compared):
     lines = [
         f"PASS {result['id']} version {result['version']}: {result['title']}",
         f"  All {result['files']} files match SHA256SUMS.",
-        f"  Lean accepted all {count}, including the "
-        f"{result['targets']} main results. A fresh kernel replay agreed.",
+        f"  Lean accepted all {count},\n"
+        f"  including the {result['targets']} main results. A fresh kernel replay agreed.",
         "  Axioms used: " + (", ".join(result["axioms"]) or "none") + ".",
         "This does not show that the result is new or that the written text is right.",
     ]
