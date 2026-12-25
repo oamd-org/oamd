@@ -210,7 +210,7 @@ def render(
     (dest / "catalogue.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8"
     )
-    origin = "https://oamd.net" if not preview else "https://preview.invalid"
+    origin = "https://oamd-org.github.io" if not preview else "https://preview.invalid"
     urls = [
         "index.html",
         "research.html",
