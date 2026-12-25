@@ -14,7 +14,7 @@ so it can take longer than the tutorial. Then, in the `oamd` folder, run
 bin/oamd doctor
 ```
 
-The end should look like this. If it does not, see
+Near the end it should say the following. If it does not, see
 [Troubleshooting](troubleshooting.md#doctor-says-not-ready).
 
 ```text
@@ -27,6 +27,9 @@ Fetch the published studies. They go next to the `oamd` folder.
 git clone https://github.com/oamd-org/research.git ../oamd-research
 ```
 
+If you already did this for the README, update your copy instead:
+`git -C ../oamd-research pull`.
+
 ## 1. Check the result · 4 minutes, while you read on
 
 We use study 10, a counterexample to a conjecture about networks whose edges join
@@ -37,7 +40,8 @@ on reading while it runs.
 bin/oamd recheck ../oamd-research/research/OAMD-2026-0010
 ```
 
-This is what it printed on our computer:
+This is what it printed on our computer for version 1 of the study. A later version prints a higher
+version number, other counts and another value at the end:
 
 ```text
   0:00  Files match the study's own records.
@@ -141,18 +145,22 @@ steps would still trace every theorem to its axioms inside Lean.
 
 A cheat could also remove the study's main results and prove something harmless
 instead. All records would agree and Lean would be content. Only a comparison with
-the outside world helps then. The website lists one value for each study, so copy
-the `sha256sums` value of `OAMD-2026-0010` from the
-[catalogue file](https://oamd-org.github.io/catalogue.json):
+the outside world helps then. The website lists one value for each study in its
+[catalogue file](https://oamd-org.github.io/catalogue.json). This fetches the value
+of study 10 and compares:
 
 ```sh
-bin/oamd recheck ../cheat --manifest-sha256 fe83211254e9c8ce82db8fd52525b8aec7d0bc2e8d3c735abe6e22a3de30fed6
+value=$(curl -s https://oamd-org.github.io/catalogue.json | python3 -c "import json,sys; print(next(s['sha256sums'] for s in json.load(sys.stdin) if s['id'] == 'OAMD-2026-0010'))")
+bin/oamd recheck ../cheat --manifest-sha256 "$value"
 ```
 
 ```text
 FAIL: SHA256SUMS does not match the expected manifest digest
 Check that the value belongs to this study and this version.
 ```
+
+The published copy in `../oamd-research` gets past this comparison. If it does not,
+it is older than the website: update it with `git -C ../oamd-research pull`.
 
 Clean up with `rm -r ../cheat`.
 

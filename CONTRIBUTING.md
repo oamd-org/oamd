@@ -42,7 +42,7 @@ downloaded.
 Everything except the last command works without Lean and takes a minute
 or two.
 GitHub runs the same tests for every pull request. If you change a picture in
-`docs/images`, edit `make.py` there and run `python docs/images/make.py`.
+`docs/images`, edit `make.py` there and run `python3 docs/images/make.py`.
 
 Report blocked checks separately from successful ones. Include only
 the source change, tests and relevant documentation. Leave the database,
