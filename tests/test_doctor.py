@@ -20,7 +20,7 @@ class DoctorTests(unittest.TestCase):
 
     def test_an_interrupted_check_is_not_a_failure(self):
         for error in (subprocess.TimeoutExpired("lean", 300), formal.Stopped("killed"),
-                      FileNotFoundError("no toolchain")):
+                      FileNotFoundError("no toolchain"), OSError("disk quota exceeded")):
             def stop(error=error):
                 raise error
 

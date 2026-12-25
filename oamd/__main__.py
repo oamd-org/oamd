@@ -19,7 +19,7 @@ def replay(check, *inputs):
     """Separate a study that fails from a check that could not run or finish."""
     try:
         return check(*inputs)
-    except (formal.Stopped, FileNotFoundError) as error:
+    except (formal.Stopped, OSError) as error:
         raise published.NotChecked(str(error)) from error
     except subprocess.TimeoutExpired as error:
         raise published.NotChecked(f"a step exceeded {error.timeout:.0f} seconds") from error
