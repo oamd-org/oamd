@@ -340,7 +340,8 @@ if __name__ == "__main__":
         print("FAIL:", exc, file=sys.stderr)
         sys.exit(1)
     except published.NotChecked as exc:
-        print("NOT CHECKED:", exc, "This says nothing about the proof.", file=sys.stderr)
+        print(f"NOT CHECKED: {str(exc).rstrip('.')}. This says nothing about the study.",
+              file=sys.stderr)
         sys.exit(2)
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error) as exc:
         print(
