@@ -19,6 +19,10 @@ LEAN = ROOT / "lean"
 VERSION = (LEAN / "lean-toolchain").read_text().strip()
 REV = tomllib.loads((LEAN / "lakefile.toml").read_text())["require"][0]["rev"]
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+# These stop runaway processes. They play no part in deciding whether a proof is valid.
+# A fresh replay repeats every imported Mathlib proof and can need several minutes.
+CPU_SECONDS = 1200
+WALL_SECONDS = 1800
 
 
 def digest(path):
@@ -179,7 +183,7 @@ def isolated(work, log):
         "--property=MemoryMax=6G",
         "--property=CPUQuota=200%",
         "/usr/bin/prlimit",
-        "--cpu=240",
+        f"--cpu={CPU_SECONDS}",
         "--fsize=16777216",
         "--nofile=256",
         "--",
@@ -247,7 +251,7 @@ def isolated(work, log):
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=subprocess.STDOUT,
-                timeout=300,
+                timeout=WALL_SECONDS,
                 env={"PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"},
                 cwd=work,
             )
