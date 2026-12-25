@@ -33,7 +33,7 @@ checkout. The dry run builds all five examples. Inspect
 `build/dry-run/research/BENCH-01/` and open the following files.
 
 | File | What to check |
-|---|---|
+|:--|:--|
 | `derivations/README.md` | Which mathematical statement is being proved? |
 | `lean/Main.lean` | Does the theorem quantify over both real variables? |
 | `lean/Audit.lean` | Does the separate type check require exactly that identity? |
@@ -62,8 +62,9 @@ dependencies, run the dry run again and inspect the new evidence.
 For an actual negative test, ask the agent to use a **fresh disposable**
 `OAMD_DATA` directory and run `bin/oamd qualify` on a supported
 host. Qualification changes the selected directory's qualification state.
-Inspect the returned `negative_controls` object. The placeholder,
-custom axiom, weakened statement and failed proof must each be rejected.
+Read the line about rejected proofs, or `negative_controls` with
+`--json`. The placeholder, custom axiom, weakened statement and failed
+proof must each be rejected.
 A green unit test suite alone does not establish that the Lean tools ran.
 
 For a different result use the [study replay guide](studies.md).

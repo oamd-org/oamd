@@ -1,44 +1,39 @@
 # OAMD · Open Autonomous Mathematical Discovery
 
-OAMD helps you do mathematical research with your own AI coding agent and
-check the results with [Lean](https://lean-lang.org), a program that verifies
-formal proofs. Your agent does the thinking. OAMD gives it a method to
-follow, a record of the work and a sandbox that rechecks every proof.
+**Do mathematical research with your own AI coding agent, and recheck published studies with [Lean](https://lean-lang.org).**
 
-It is for people who already use a coding agent such as Claude Code or Codex
-and want to study a mathematical question, and for anyone who wants to
-recheck a published OAMD study on their own computer. Rechecking needs no
-AI account.
+[![version](docs/images/badge-version.svg)](CHANGELOG.md)
+[![licence](docs/images/badge-licence.svg)](LICENSE)
+[![tests](https://github.com/oamd-org/oamd/actions/workflows/tests.yml/badge.svg)](https://github.com/oamd-org/oamd/actions/workflows/tests.yml)
 
-This is version 0.1.0, an early release. Expect rough edges.
+A proof written by AI can look right and be wrong. OAMD has every step checked
+by Lean, a program that verifies proofs. Your AI coding agent does the thinking.
+OAMD gives it a method to follow, keeps a record of the work on your own computer
+and checks each proof in a sandbox.
 
-**What works today**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
+  <img src="docs/images/loop-light.svg" width="960" alt="A loop. Your agent proposes a claim and a proof, Lean checks every step, and separate AI sessions review it. Rejections and objections go back to the agent. A record on your own computer keeps everything.">
+</picture>
 
-- Rechecking a published OAMD study. One command confirms that its files are
-  intact and runs its Lean proofs again.
-- Five worked examples of known results, from statement to checked proof.
-- One research pipeline for a narrow family: polynomial inequalities in three
-  variables that can be proved by writing a difference as a sum of squares.
-- Written instructions your agent can follow to run a study of its own.
+> **Status:** version 0.1.1, an early release. Expect rough edges. Tested only on
+> Ubuntu 26.04, x86-64. The published studies are AI-generated. They have had
+> no human or peer review, and their novelty is not established.
 
-**What does not**
+## Quick start
 
-- OAMD does not find theorems by itself. It never calls an AI model. It
-  stores questions and answers, and your agent supplies the answers.
-- The pipeline cannot handle mathematics outside that narrow family. Broader
-  studies are done by you and your agent, then checked with the replay tools.
-- There is no publishing command, so OAMD never puts your work online. Your
-  AI agent still sends what it reads to its own provider, and the research
-  pipeline sends search terms to arXiv and Crossref once you turn it on.
-- A passed check means Lean accepted the stated theorem. It does not mean the
-  result is new, important or reviewed by a person.
-- It has been tested only on Ubuntu 26.04 on an x86-64 machine. The proof
-  checks need Linux with systemd, so macOS and Windows are not supported.
+You need Linux with systemd and Python 3.12 or later. On Ubuntu, install the
+other tools like this, then open a new terminal:
 
-## Install
+```sh
+sudo apt install git curl bubblewrap
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
-You need Git, Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and
-Bubblewrap (`sudo apt install bubblewrap` on Ubuntu). Then:
+On macOS or Windows you can still
+[check a study in your browser](https://github.com/oamd-org/research/blob/main/RECHECK.md#in-a-browser).
+
+Install OAMD:
 
 ```sh
 git clone https://github.com/oamd-org/oamd.git
@@ -46,70 +41,114 @@ cd oamd
 bin/bootstrap
 ```
 
-This installs the pinned versions of Lean and its mathematics library,
-Mathlib. It needs no administrator rights, downloads about 1.2 GB and uses
-about 12 GB of disk. It uses [elan](https://github.com/leanprover/elan), the
-Lean installer, if you have it. Otherwise it fetches Ubuntu's `elan` package
-into this folder. If your system has no such package, install elan first.
+`bin/bootstrap` installs fixed versions of Lean and its mathematics library,
+Mathlib. It needs no administrator rights, downloads about 1.2 GB and uses about
+12 GB of disk. If you do not have
+[elan](https://github.com/leanprover/elan), the Lean installer, it fetches
+Ubuntu's package into this folder. It ends with a self-test that says **Ready**
+or explains what is missing. Repeat the test at any time with `bin/oamd doctor`.
+If something goes wrong, see [Troubleshooting](docs/troubleshooting.md).
 
-It finishes with a self-test, which you can repeat with `bin/oamd doctor`.
-Look for `"ready": true` under `proof_runner`. If it is false, the `reason`
-line says why. Common causes are a container or remote shell without a systemd
-user session, and a system policy that blocks Bubblewrap. A proof check can
-use about 3 GB of memory.
+Now choose a path.
 
-## Recheck a published study
+| | Recheck a study | Start your own research |
+|:--|:--|:--|
+| **For** | anyone who wants to test a published result | people who already use a coding agent |
+| **AI account** | not needed | your own |
+| **Begin with** | [the commands below](#recheck-a-study) | [one sentence to your agent](#start-your-own-research) |
+
+## Recheck a study
 
 Published studies are listed at [oamd-org.github.io](https://oamd-org.github.io/).
 From the `oamd` folder, fetch them all and check one:
 
 ```sh
 git clone https://github.com/oamd-org/research.git ../oamd-research
-bin/oamd recheck-edition --record ../oamd-research/research/OAMD-2026-0003
+bin/oamd recheck ../oamd-research/research/OAMD-2026-0003
 ```
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg">
+  <img src="docs/images/session-light.svg" width="960" alt="Terminal output of the command above. The files match, the proofs compile, every theorem is traced to its axioms, a fresh kernel replays every proof, and the answer is PASS.">
+</picture>
+
 The answer is `PASS`, `FAIL` with the reason, or `NOT CHECKED` if Lean could
-not run or finish. This study takes about two minutes on our desktop. Longer
-ones can take ten or more.
-[What the check covers](docs/recheck.md) explains each step and how to confirm
-that your copy matches the website.
+not run or finish. This study takes two to three minutes on our desktop. Longer
+ones can take ten or more. A check can use about 3 GB of memory.
+
+New here? The [ten-minute tutorial](docs/tutorial.md) goes through a study and
+then tries to cheat the checker. [What the check covers](docs/recheck.md)
+explains each step and how to confirm that your copy matches the website.
 
 ## Start your own research
 
-Open the `oamd` folder in your coding agent and tell it what you want to
-study. For example:
+Open the `oamd` folder in Claude Code, Codex or another coding agent and tell it
+what you want to study. For example:
 
 > Act as my principal investigator. Set up OAMD using this account, verify
 > the examples and investigate a small problem in mathematical optimisation.
 > Keep the work private and tell me what you established.
 
 The agent follows [START.md](START.md). One AI account is enough. A proof
-should also be reviewed in a separate session that has not seen the author's
+should also be reviewed in a separate AI session that has not seen the author's
 reasoning. If your agent cannot do that, the result stays marked as awaiting
-review. You can [add a second agent](docs/agents.md) later.
+review. [Using your coding agent](docs/coding-agents.md) has the exact steps for
+each tool and what to do when an agent's own sandbox gets in the way.
 
-To see a complete small example first, read the
-[worked reproduction](docs/first-result.md), or build all five examples:
+To see a finished small example first, read the
+[worked reproduction](docs/first-result.md), or build all five examples with
+`bin/oamd cycle --dry-run`. This takes several minutes. Then open
+`build/dry-run/site/index.html`.
 
-```sh
-bin/oamd cycle --dry-run
-```
+## What works today, and what does not
 
-This takes several minutes. Then open `build/dry-run/site/index.html`. A
-result shown as `blocked` means a tool was missing or was stopped, and the
-proof was not checked.
+**It can**
 
-## More
+- Recheck a published OAMD study. One command confirms that its files are
+  intact and runs its Lean proofs again.
+- Rebuild five worked examples of known results, from statement to checked proof.
+- Run one research pipeline for a narrow family: polynomial inequalities in
+  three variables that can be proved by writing a difference as a sum of squares.
+- Give your agent written instructions to run a study of its own, and a safe way
+  to compile its drafts.
+
+**It cannot**
+
+- **Find theorems by itself.** OAMD never calls an AI model. It stores questions
+  and answers, and your agent supplies the answers.
+- **Handle mathematics outside that narrow family in the pipeline.** Broader
+  studies are done by you and your agent, then checked with the
+  [replay tools](docs/studies.md).
+- **Publish.** There is no publishing command, so OAMD never puts your work
+  online. Your AI agent still sends what it reads to its own provider, and the
+  research pipeline sends search terms to arXiv and Crossref once you turn it on.
+- **Judge a result.** A passed check means Lean accepted the stated theorem. It
+  does not mean the result is new, important or reviewed by a person. It also
+  passes if the Lean theorem and its restatement are both weaker than the text.
+- **Run everywhere.** It has been tested only on Ubuntu 26.04 on an x86-64
+  machine. The proof checks need Linux with systemd, so macOS and Windows are
+  not supported.
+
+## Documentation
 
 | Page | What it covers |
-|---|---|
-| [START.md](START.md) | Instructions for your AI agent |
-| [Recheck a published study](docs/recheck.md) | What the check covers and what its answers mean |
+|:--|:--|
+| [Tutorial](docs/tutorial.md) | Recheck a study and try to cheat, in ten minutes |
+| [Using your coding agent](docs/coding-agents.md) | Claude Code, Codex and others |
+| [Troubleshooting](docs/troubleshooting.md) | Real error messages and what to do |
+| [Glossary](docs/glossary.md) | Lean, kernel, axiom, replay and other terms |
 | [Scientific protocol](docs/methodology.md) | What counts as evidence, and the limits of each check |
-| [Pipeline operation](docs/pipeline.md) | Task mailbox, qualification and rehearsal commands |
-| [Study replays](docs/studies.md) | Checking your own Lean study outside the pipeline |
-| [Contributing](CONTRIBUTING.md) | Reporting a problem or proposing a change |
-| [Changelog](CHANGELOG.md) | What is in each version |
+| [All documentation](docs/README.md) | Everything else, including a map of where your files are |
+
+`bin/oamd` on its own shows the main commands, and `bin/oamd --help` shows all
+of them. Every command takes `--json` for scripts and agents.
+
+## Contributing, citing and licence
+
+Found a mistake in a study? Tell the
+[research repository](https://github.com/oamd-org/research/issues/new/choose). Found a
+problem in this tool? See [Contributing](CONTRIBUTING.md). For a security
+problem, see [Security](SECURITY.md). To cite OAMD, use [CITATION.cff](CITATION.cff).
 
 OAMD is available under the [Apache License 2.0](LICENSE). Studies in the
 research repository carry their own licence files.

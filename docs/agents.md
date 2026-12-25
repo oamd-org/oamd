@@ -1,5 +1,9 @@
 # Running OAMD with an AI principal investigator
 
+To set up Claude Code, Codex or another agent, begin with
+[Using your coding agent](coding-agents.md). This page is about splitting the
+work between sessions and handing it over.
+
 The user chooses a research direction and resources. The coding agent acts
 as principal investigator (PI), operates the tools, explains findings and
 keeps an evidence trail for the next session. OAMD records assignments and
@@ -79,7 +83,7 @@ builder = ["my-coder", "my-coder-v*"]
 
 A nonempty `OAMD_WORKERS` selects an explicit file ahead of the local
 file. The selected file replaces the entire mapping. Invalid settings
-stop the command. Run `bin/oamd models` again and check the mode, source
+stop the command. Run `bin/oamd models` again and check the source
 and all four routes. With one queue `bin/oamd claim` selects it automatically.
 With several, use `bin/oamd claim --provider builder` or the relevant route.
 The [mailbox example](pipeline.md#connect-your-ai) shows how to complete

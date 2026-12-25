@@ -1,17 +1,16 @@
 # Scientific protocol
 
-## First research programme
+This page describes the built-in pipeline for polynomial inequalities: what it
+checks, in which order, and what each check cannot show. For published studies,
+see [Recheck a published study](recheck.md).
 
-Start with a narrow class where the claim, a counterexample and a certificate
-can all be represented in a few hundred integers. The system should reject
-most opportunities. Raising a success count by splitting one proof or changing
-notation would undermine the mission.
+## The five examples
 
 The five offline reproductions are algebraic special cases. The references
 supply context, not a claim that the source states this exact special case.
 
 | Domain | Algebraic test | Context |
-|---|---|---|
+|:--|:--|:--|
 | Control | Scalar one-step Lyapunov decrement | [Boyd](https://ee363.stanford.edu/archive/notes/lq-lyap-notes.pdf) |
 | Optimisation | Squared loss midpoint gap | [Boyd and Vandenberghe](https://web.stanford.edu/~boyd/cvxbook/) |
 | Graphs | Triangle edge energy | [Spielman](http://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf) |
@@ -54,32 +53,20 @@ the elementary two-edge path estimate, deliberately excluded from discovery coun
 5. Require two providers, relevant prior-work records and an explicit AI
    comparison with uncertainty. The assessment is bounded by retrieved metadata.
    Missing evidence means archive. An equivalent paper may still be missed.
+   The pipeline does not extract theorems from full papers.
 6. Rebuild from the saved specification in an empty directory before release,
    check proof, evidence binding and catalogue consistency, then prepare the
    [two repository snapshots](delivery.md). Record the research revision
    before updating its matching Pages tag and branch. All public claims must retain
    their AI disclosure. Human and peer review are separate fields.
 
-## Before expansion
+## The best constant
 
-Measure useful, non-equivalent results per unit of effort, counting failures.
-Add adversarial examples from known papers where a weaker statement is easy
-to formalise or the candidate follows immediately by substitution. Require
-the screening model to reject these before broadening the proof language.
-Full-text, licence-aware theorem extraction and stronger equivalence retrieval
-remain research work. Domain configuration alone cannot supply those abilities.
-
-## Uniform multiplier specification · 18 December 2026
-
-Freeze the following additional claim for every future three-variable
-sum-of-squares certificate, including the private two-edge reproduction.
-Given the same ordered pair of sides L and R as the main inequality,
-for every real c > 1 there exist real x,y,z with L(x,y,z) < c R(x,y,z).
-The proof should use the exact saturation witness from the certificate.
-The claim concerns a common multiplier of the entire right side only.
-Do not assert optimality of individual coefficients. Require a separate
-type check and named axiom audit and include it in the replayed module.
-The original five algebraic identities have no multiplier claim.
+For each inequality L ≥ R the pipeline also proves in Lean that the constant is
+best possible: for every real c > 1 there are real x, y, z with
+L(x,y,z) < c R(x,y,z). The proof uses the point from step 3 where both sides are
+equal. This is about one common factor for the whole right side, not about single
+coefficients. The five examples above are identities and make no such claim.
 
 ## Evidence for supervised reviews
 

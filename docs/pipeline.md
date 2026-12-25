@@ -1,7 +1,7 @@
 # Operating the built-in pipeline
 
 This page is for whoever runs OAMD, usually your coding agent. Install the
-tools first using the [README](../README.md#install). The built-in pipeline
+tools first using the [README](../README.md#quick-start). The built-in pipeline
 covers one narrow family of polynomial inequalities, described in the
 [scientific protocol](methodology.md). Other mathematics uses the
 [study replay tools](studies.md).
@@ -17,10 +17,13 @@ fresh temporary directory in tests. A minimal manual exchange follows.
 bin/oamd models
 bin/oamd enqueue --job INV-1 --role review < question.txt
 bin/oamd pending
-bin/oamd claim
+bin/oamd claim --json
 bin/oamd complete --ticket TICKET --model YOUR_MODEL < answer.txt
 bin/oamd status
 ```
+
+With `--json` a command prints the complete result with the exact text of the
+task. Without it, the output is shortened and made safe for a terminal.
 
 A claim reserves a single task. Pass the returned ticket exactly and use
 the actual model identifier. The single default route `research` handles

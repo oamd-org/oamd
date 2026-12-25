@@ -1,5 +1,6 @@
 name: Something does not work
 description: A command, a check or a page of the documentation is wrong or unclear
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

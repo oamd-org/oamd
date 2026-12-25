@@ -1,8 +1,10 @@
 # Recheck a published study
 
+New here? The [tutorial](tutorial.md) does this step by step.
+
 ```sh
 git clone https://github.com/oamd-org/research.git ../oamd-research
-bin/oamd recheck-edition --record ../oamd-research/research/OAMD-2026-0003
+bin/oamd recheck ../oamd-research/research/OAMD-2026-0003
 ```
 
 Run this from the `oamd` folder after `bin/bootstrap`. No AI account is needed.
@@ -27,12 +29,18 @@ Steps 3 to 6 run in a sandbox with no network and no access to your files.
 ## What the answer means
 
 | Output | Exit code | Meaning |
-|---|---|---|
+|:--|:--|:--|
 | `PASS` | 0 | All six checks succeeded |
-| `FAIL` | 1 | Something in the study does not match or does not check. The reason follows |
+| `FAIL` | 1 | Something in the study does not match or does not check. The reason follows. A wrong path is also reported here |
 | `NOT CHECKED` | 2 | Lean or the sandbox could not run or was stopped. This says nothing about the study |
 
-A pass covers the formal statements only. To judge the result, read the
+A mistake in the command itself also ends with exit code 2, and prints no
+verdict. Scripts should add `--json` and read `verdict`. `PASS` is printed to
+standard output, everything else to standard error.
+[Troubleshooting](troubleshooting.md#rechecking-a-study) explains each reason.
+
+A pass covers the formal statements only. If a theorem is weaker than the text
+says and `Audit.lean` repeats the weaker statement, the check still passes. To judge the result, read the
 statements in `Audit.lean`, compare them with `theorem_mapping.md` and the
 written derivation, and look for a missing assumption or an endpoint case.
 Lean cannot tell you whether a result is new or worth knowing.
@@ -45,9 +53,12 @@ files agree with each other. To compare with the website, copy the study's
 [catalogue file](https://oamd-org.github.io/catalogue.json) and add it.
 
 ```sh
-bin/oamd recheck-edition --record ../oamd-research/research/OAMD-2026-0003 \
+bin/oamd recheck ../oamd-research/research/OAMD-2026-0003 \
   --manifest-sha256 THE_VALUE_YOU_COPIED
 ```
 
 If you build or edit anything inside the study folder, the check reports the
 new files. Use a fresh clone.
+
+The longer spelling `bin/oamd recheck-edition --record FOLDER` from version 0.1.0
+still works.

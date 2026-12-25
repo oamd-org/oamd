@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: An error in a study, or earlier work we missed
-    url: https://github.com/oamd-org/research/issues
+    url: https://github.com/oamd-org/research/issues/new/choose
     about: Mathematical claims belong in the research repository.
   - name: A security problem
     url: https://github.com/oamd-org/oamd/security

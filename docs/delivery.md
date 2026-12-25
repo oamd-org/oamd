@@ -1,8 +1,11 @@
 # Archive and website delivery
 
+You do not need this page to use OAMD. It is for people who want to build on its
+code.
+
 ## Current status
 
-Version 0.1.0 has no publishing command. It can rehearse a release offline
+Version 0.1.1 has no publishing command. It can rehearse a release offline
 with `bin/oamd shadow`. The code that would talk to GitHub is tested only
 against in-memory stand-ins, and no command uses it. `bin/oamd cycle`
 refuses to run if `publish` is set to true.

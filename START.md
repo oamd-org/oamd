@@ -1,4 +1,7 @@
-# Start here with your research agent
+# Instructions for your AI agent
+
+**For people:** you do not need this file. Begin with the [README](README.md).
+Your coding agent reads this one.
 
 You are operating a mathematical research harness. Choose a precise
 question, seek counterexamples, prove it or record why it failed, and
@@ -39,15 +42,21 @@ bin/oamd cycle --dry-run
 
 `bin/bootstrap` installs the locked Python packages, Lean and Mathlib. It
 downloads about 1.2 GB and uses about 12 GB of disk, so tell the user first.
-Continue once `doctor` shows `"ready": true` under `proof_runner`. If it is
-false, explain the reason it gives. Never report a blocked check as a pass.
+Continue once `doctor` ends with "Ready". If it says "Not ready", explain the
+reason it gives. If it is ready in the user's terminal but not in yours, your own
+sandbox is in the way. See [the agent guide](docs/coding-agents.md#when-the-agents-own-sandbox-gets-in-the-way).
+Never report a blocked check as a pass.
+
+Commands print text for people. Add `--json` when you need the complete result,
+for example the exact wording of a claimed task.
+
 The dry run checks five proofs one after another and takes several minutes.
 
 Inspect the five reproduction reports in build/dry-run/research.
 Use [the worked example](docs/first-result.md) to walk a new user
 through the first statement, proof and limits of the check.
 A missing proof tool or isolation service leaves the work unverified.
-See the [install notes](README.md#install) and the
+See the [install notes](README.md#quick-start) and the
 [qualification steps](docs/pipeline.md#private-qualification-on-linux).
 Never run generated source directly on your host. This version has no
 publishing command, so everything you make stays local. Keep private
@@ -73,6 +82,9 @@ To check a study that OAMD has already published, follow
    assigned a single ticket should answer that ticket and end its task.
    The project lead manages any further assignments.
 5. Prove every main statement in Lean and map it to the manuscript.
+   While writing, compile drafts with `bin/oamd try-lean Main.lean`. It
+   runs Lean in the sandbox and prints everything Lean says. A draft
+   that compiles is not yet a checked study.
    Have an independent reader compare the definitions and theorems.
    Verify the actual files, record the exact dependency revisions and
    retain failures alongside any later correction.

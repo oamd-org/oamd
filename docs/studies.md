@@ -17,7 +17,8 @@ Avoid directory entries, symlinks, case collisions and hidden files.
 
 Include these files under the top-level directory.
 
-- lean/Main.lean contains the entire proof module, at most 1 MiB.
+- lean/Main.lean contains the entire proof module, at most 1 MiB. To compile
+  drafts of it in the sandbox, use `bin/oamd try-lean Main.lean`.
 - lean/lean-toolchain, lean/lakefile.toml and lean/lake-manifest.json match
   the pinned files in this repository byte for byte.
 - A PDF and its source, a theorem map, a separate review and a prior-work
@@ -31,7 +32,13 @@ Include these files under the top-level directory.
 ## Prepare the separate checks
 
 A second reader should produce Audit.lean from the independently recorded
-specification. Begin with `import Main` on a line by itself. Write an
+specification, before opening Main.lean.
+
+**OAMD cannot notice a theorem that is weaker than the text.** If Audit.lean
+repeats the weaker statement, every check passes. Only a reader who compares the
+Lean statement with the written claim can find this.
+
+Begin with `import Main` on a line by itself. Write an
 `example` with the intended expanded type for each principal result, applying
 the named declaration. Inspect imported definitions, hidden premises,
 quantifiers and any implicit coercions. Never infer equivalence just from
@@ -59,8 +66,8 @@ The two digest placeholders are intentionally invalid.
 }
 ```
 
-The replay command reads paths from the repository root. Absolute paths
-are safest when invoking it through another script.
+Paths are relative to the folder you are in. Absolute paths are safest
+when invoking the command through another script.
 
 ```sh
 bin/oamd recheck-study --plan /path/plan.json --archive /path/study.zip --audit /path/Audit.lean
@@ -118,12 +125,14 @@ Each study-next call runs one isolated replay. It holds the local writer
 lock through the check. A second writer must try later. After an
 interruption the next call resumes the unfinished record by repeating
 the replay once. A second interruption marks it FAILED and advances
-to other work. A normal failure is terminal. Use the one-off command
+to other work. If Lean could not run or finish, the study stays queued, the
+attempt does not count and the exit code is 2. A normal failure is terminal. Use the one-off command
 above in a secure workspace to diagnose it. Preserve failed inputs and
 review any revision before submitting again.
 
 CHECKED means a private replay succeeded. For the checked record, open
-`$OAMD_DATA/studies/<result.evidence>/index.html` and verify SHA256SUMS
+`$OAMD_DATA/studies/EVIDENCE/index.html`, where study-list prints the
+full path, and verify SHA256SUMS
 against the files there. A listing is a historical receipt. Use the
 one-off check for fresh evidence. IDLE means no unfinished records
 remain. Inspect study-list for failures. The queue cannot assign public
@@ -136,6 +145,10 @@ entire backup when moving the controller to another machine.
 For a complete private study with a second, expanded statement audit,
 a trusted reviewer can commit to the exact inputs before a rehearsal.
 This path has no publication action. Keep every output directory private.
+
+It takes three Lean replays. Check the study once. Put the records of that
+check, listed below, into a second archive and check that one too. Then
+rehearse it. An archive without these records is refused.
 
 Use the standard study plan with paper/main.pdf, theorem_mapping.md,
 verification/review.md and novelty_assessment.md. Include the original
@@ -242,8 +255,8 @@ The read-only rehearsal-list command also works during execution. Its
 RUNNING state alone does not establish process liveness.
 
 REHEARSED records an offline Git comparison and fresh proof check.
-Open `$OAMD_DATA/rehearsals/<result.evidence>/index.html` after
-checking its manifest. A receipt describes a past run. Neither listing
+Open `$OAMD_DATA/rehearsals/EVIDENCE/index.html`, where rehearsal-list
+prints the full path, after checking its manifest. A receipt describes a past run. Neither listing
 nor resubmission replays a completed job. A backup includes the database,
 the original studies and the rehearsals. Restore them together into an
 empty private directory. The rehearsal queue has no publication path.

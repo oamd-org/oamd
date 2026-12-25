@@ -22,7 +22,7 @@ OAMD runs proofs written by strangers, so these matter most:
 - a changed file that the check does not notice
 
 A mistake in the mathematics of a study is not a security problem. Report it in
-the [research repository](https://github.com/oamd-org/research/issues).
+the [research repository](https://github.com/oamd-org/research/issues/new/choose).
 
 ## Supported versions
 

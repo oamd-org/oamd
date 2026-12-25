@@ -1,5 +1,8 @@
 # From a private study to a reviewed edition
 
+You do not need this page to use OAMD. It is for people who want to build on its
+code.
+
 This page describes library code for the earlier `oamd-edition-v1` package.
 Studies on the website use a simpler layout. To check one of those, see
 [Recheck a published study](recheck.md).
