@@ -89,7 +89,7 @@ def path_investigation(root):
         limitations="This is the elementary two-term Cauchy inequality. Lean checks both the bound and failure for every larger multiplier.",
         novelty="Known inequality. The search is a reproducibility exercise.",
         reference="D. A. Spielman, Graphs, Vectors, and Matrices (background)",
-        url="https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
+        url="http://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
         revision=1,
         date=discovery.today(),
         model="Codex, SymPy and Lean templates",

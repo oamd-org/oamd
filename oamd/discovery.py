@@ -47,7 +47,7 @@ def reproduction(i):
             "Relate graph edge energy to variation about consensus.",
             "This calculation is for the unweighted three-vertex complete graph.",
             "D. A. Spielman, Graphs, Vectors, and Matrices",
-            "https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
+            "http://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf",
         ),
         (
             "Two-channel Haar energy",

@@ -14,7 +14,7 @@ supply context, not a claim that the source states this exact special case.
 |---|---|---|
 | Control | Scalar one-step Lyapunov decrement | [Boyd](https://ee363.stanford.edu/archive/notes/lq-lyap-notes.pdf) |
 | Optimisation | Squared loss midpoint gap | [Boyd and Vandenberghe](https://web.stanford.edu/~boyd/cvxbook/) |
-| Graphs | Triangle edge energy | [Spielman](https://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf) |
+| Graphs | Triangle edge energy | [Spielman](http://cs-www.cs.yale.edu/homes/spielman/PAPERS/bull1557.pdf) |
 | Signals | Two-sample Haar energy | [MIT OpenCourseWare](https://ocw.mit.edu/courses/18-327-wavelets-filter-banks-and-applications-spring-2003/resources/handout9/) |
 | Probability | Covariance correction to variance addition | [ProbabilityCourse](https://www.probabilitycourse.com/chapter6/6_1_2_sums_random_variables.php) |
 
