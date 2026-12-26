@@ -65,7 +65,7 @@ GROUPS = {
     "Check proofs": [
         ("doctor", "see whether proofs can be checked on this computer", "", "", "",
          "Starts the pinned Lean inside the real sandbox and looks for missing files of Mathlib.\n"
-         "Installs and changes nothing."),
+         "Installs and changes nothing. The exit code is 0 for Ready and 1 for Not ready."),
         ("recheck", "run the Lean proofs of a published study again", "", "--manifest-sha256",
          STUDY,
          "The answer is PASS (exit code 0), FAIL with the reason (1), or NOT CHECKED if Lean\n"

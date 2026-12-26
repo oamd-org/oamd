@@ -292,6 +292,8 @@ def start():
         failed = isinstance(result, dict) and result.get("state") == "FAILED"
         if args.command == "try-lean":
             failed = not result["complete"]
+        if args.command == "doctor":
+            failed = not result["proof_runner"]["ready"]
         return 1 if failed else 0
     except published.Failed as error:
         verdict, code, extra = "FAIL", 1, ""
@@ -300,10 +302,12 @@ def start():
             extra = show.nearby(args.record)
         show.report(verdict, reason, "red", extra)
     except published.NotChecked as error:
-        verdict, code = "NOT CHECKED", 2
+        verdict, code, extra = "NOT CHECKED", 2, ""
         reason = str(error).rstrip(".")
         subject = "draft" if args.command == "try-lean" else "study"
-        show.report(verdict, f"{reason}. This says nothing about the {subject}.", "yellow")
+        if args.command == "recheck" and (way := show.direct(reason, args.record)):
+            extra = show.advice(reason) + "\n\n" + way
+        show.report(verdict, f"{reason}. This says nothing about the {subject}.", "yellow", extra)
     except (OSError, RuntimeError, ValueError, KeyError, sqlite3.Error,
             subprocess.SubprocessError) as error:
         show.report("Error", show.problem(error), "red")

@@ -8,6 +8,8 @@ bin/oamd recheck ../oamd-research/research/OAMD-2026-0003
 ```
 
 Run this from the `oamd` folder after `bin/bootstrap`. No AI account is needed.
+It needs a systemd user session. Without one, see
+[another way to check a study](troubleshooting.md#no-systemd-user-session).
 
 ## What it checks
 

@@ -57,7 +57,10 @@ def runner():
         with tempfile.TemporaryDirectory() as tmp:
             version = formal.isolated(Path(tmp), [])(["lean", "--version"]).strip()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        return dict(ready=False, reason=str(error))
+        reason = str(error)
+        if "user scope bus" in reason:  # This comes from systemd-run. Lean did not start.
+            reason = "There is no usable systemd user session. " + reason.split("): ", 1)[-1]
+        return dict(ready=False, reason=reason)
     return dict(ready=True, lean=version)
 
 

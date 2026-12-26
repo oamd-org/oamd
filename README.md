@@ -1,38 +1,44 @@
 # OAMD · Open Autonomous Mathematical Discovery
 
-**Do mathematical research with your own AI coding agent, and recheck published studies with [Lean](https://lean-lang.org).**
+**Small steps in mathematics, open to everyone.**
 
 [![version](docs/images/badge-version.svg)](CHANGELOG.md)
 [![licence](docs/images/badge-licence.svg)](LICENSE)
 [![tests](https://github.com/oamd-org/oamd/actions/workflows/tests.yml/badge.svg)](https://github.com/oamd-org/oamd/actions/workflows/tests.yml)
 
-A proof written by AI can look right and be wrong. OAMD has the main results
-proved again in Lean, a program that checks every step of a proof. Each study
-lists what Lean does not check. Your AI coding agent does the thinking. OAMD
-gives it a method to follow, keeps a record of the work on your own computer and
-checks each Lean proof in a sandbox.
+With OAMD you do mathematical research with your own AI coding agent, and recheck
+published studies. The agent does the thinking. OAMD gives it a method to follow,
+keeps a record of the work on your own computer and checks each Lean proof in a
+sandbox. [Lean](https://lean-lang.org) is a program that checks every step of a
+proof. That matters because a proof written by AI can look right and be wrong.
+Each study lists what Lean does not check.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
   <img src="docs/images/loop-light.svg" width="960" alt="A loop. Your agent proposes a claim and a proof, Lean checks the main results, and separate AI sessions review them. Rejections and objections go back to the agent. A record on your own computer keeps everything.">
 </picture>
 
-> **Status:** version 0.1.2, an early release. Expect rough edges. Tested only on
+> **Status:** version 0.1.3, an early release. Expect rough edges. Tested only on
 > Ubuntu 26.04, x86-64. The published studies are AI-generated. They have had
 > no human or peer review, and their novelty is not established.
 
 ## Quick start
 
-You need Linux with systemd and Python 3.12 or later. On Ubuntu, install the
-other tools like this, then open a new terminal:
+You need Python 3.12 or later and Linux with a systemd user session. You have one
+if you logged in at the screen or over SSH. The closed sandbox of a coding agent
+often has none, even on such a computer. On Ubuntu, install the other tools like
+this and open a new terminal. Leave out what you already have:
 
 ```sh
 sudo apt install git curl bubblewrap
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-On macOS or Windows you can still
-[check a study in your browser](https://github.com/oamd-org/research/blob/main/RECHECK.md#in-a-browser).
+Without such a session, or on macOS or Windows, there are two other ways to check a
+study: [in your browser](https://github.com/oamd-org/research/blob/main/RECHECK.md#in-a-browser),
+which needs a GitHub account, or
+[with one command](https://github.com/oamd-org/research/blob/main/RECHECK.md#with-one-command),
+which needs Lean and Python but no account. We have tried the second one only on Linux.
 
 Install OAMD:
 
@@ -44,11 +50,15 @@ bin/bootstrap
 
 `bin/bootstrap` installs fixed versions of Lean and its mathematics library,
 Mathlib. It needs no administrator rights, downloads about 1.2 GB and uses about
-12 GB of disk. If you do not have
+12 GB of disk. It looks for the user session before the download. If you do not have
 [elan](https://github.com/leanprover/elan), the Lean installer, it fetches
 Ubuntu's package into this folder. It ends with a self-test that says **Ready**
 or explains what is missing. Repeat the test at any time with `bin/oamd doctor`.
 If something goes wrong, see [Troubleshooting](docs/troubleshooting.md).
+
+Lean itself goes to `~/.elan`, and downloaded archives stay in `~/.cache`. To keep
+them somewhere else, set `HOME` and `TMPDIR` to an empty folder first, and keep both
+set for every later command.
 
 Now choose a path.
 
@@ -60,7 +70,7 @@ Now choose a path.
 
 ## Recheck a study
 
-Published studies are listed at [oamd-org.github.io](https://oamd-org.github.io/).
+Published studies are listed on [the website](https://oamd-org.github.io/research.html).
 From the `oamd` folder, fetch them all and check one:
 
 ```sh
@@ -130,8 +140,8 @@ To see a finished small example first, read the
   does not mean the result is new, important or reviewed by a person. It also
   passes if the Lean theorem and its restatement are both weaker than the text.
 - **Run everywhere.** It has been tested only on Ubuntu 26.04 on an x86-64
-  machine. The proof checks need Linux with systemd, so macOS and Windows are
-  not supported.
+  machine. The proof checks need Linux with a systemd user session, so macOS and
+  Windows are not supported.
 
 ## Documentation
 

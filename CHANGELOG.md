@@ -3,6 +3,36 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, any
 release may change commands or file formats.
 
+## 0.1.3 · 26 December 2026
+
+If proofs cannot be checked in your shell, OAMD now says so before the long download
+and shows another way. What a check accepts or rejects has not changed, and neither
+have its limits and its sandbox.
+
+**If you use OAMD in scripts, read this.** `doctor` and `bin/bootstrap` now end with
+exit code 1 when the answer is "Not ready". It was 0. `bin/bootstrap` also stops with
+exit code 1 before the download if there is no systemd user session. To install all
+the same, use `bin/bootstrap --anyway`.
+
+Changed:
+
+- `bin/bootstrap` starts an empty job in your systemd user session before it downloads
+  anything. The closed sandbox of a coding agent often has no such session, even on a
+  computer that runs systemd. The message says what is missing and how to check a
+  published study without OAMD.
+- `recheck` and `doctor` name this cause in plain words and show the same way, `recheck`
+  with the number of your study. The answer is still `NOT CHECKED`, with exit code 2.
+- If `bin/bootstrap` fetched elan into the `oamd` folder, it prints the line that puts
+  `lake` on your `PATH`. `scripts/replay.py` in the research repository needs it.
+
+Documentation:
+
+- The README begins with what OAMD is for, links to the list of results, and names two
+  other ways to check a study, one of them without any account.
+- Troubleshooting explains `No data available` and a missing `lake`.
+
+The known limits of 0.1.0, listed below, still apply.
+
 ## 0.1.2 · 25 December 2026
 
 An unfinished installation of Mathlib no longer makes a sound study look wrong. On a

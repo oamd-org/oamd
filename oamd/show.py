@@ -7,6 +7,7 @@ every line passes through `clean` before it reaches a terminal.
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import time
 from pathlib import Path
 
 from .commands import STUDY
+from .discovery import ROOT
 
 FETCH = "git clone https://github.com/oamd-org/research.git ../oamd-research"
 AGENT = (
@@ -22,6 +24,8 @@ AGENT = (
     "and the proof sandbox cannot start inside it. Allow this command to run outside the\n"
     "agent's sandbox, or run it in your own terminal."
 )
+# What a message contains when systemd, or your session in it, is out of reach.
+SESSION = ("user scope bus", "/usr/bin/systemd-run")
 # The first matching fragment of a message decides which next step is suggested.
 ADVICE = (
     ("Run bin/bootstrap", ""),
@@ -35,9 +39,10 @@ ADVICE = (
     ),
     (
         "user scope bus",
-        "Lean runs inside your systemd user session, and there is none here. Containers\n"
-        "have none, and neither does a shell opened with su or sudo. Log in to this computer\n"
-        "directly, at the screen or over SSH, and try again.",
+        "Lean runs inside your systemd user session, and there is none here. The closed sandbox\n"
+        "of a coding agent often has none, even on a computer that runs systemd. Containers and\n"
+        "shells opened with su or sudo have none either. Use your own terminal, after logging in\n"
+        "at the screen or over SSH.",
     ),
     ("execute /usr/bin/bwrap", "Install Bubblewrap. On Ubuntu: sudo apt install bubblewrap"),
     ("/usr/bin/systemd-run", "The proof checks need Linux with systemd."),
@@ -144,6 +149,38 @@ def nearby(folder):
         "This is a collection, not one study. Name a study inside it, for example\n"
         + os.path.normpath(found[0])
     )
+
+
+def direct(reason, folder=None):
+    """Where there is no user session, show how to check a published study without OAMD."""
+    if not any(part in reason for part in SESSION):
+        return ""
+    study, number = "a published study, for example study 10,", "10"
+    if folder:
+        try:
+            name = json.loads((Path(folder) / "metadata.json").read_text())["id"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return ""
+        if not re.fullmatch(r"OAMD-[0-9]{4}-[0-9]{4}", str(name)):
+            return ""  # It is not a published study.
+        number = name.removeprefix("OAMD-2026-").lstrip("0")
+        study = "study " + number
+    lines = [f"You can check {study} without OAMD:"]
+    tools = ROOT / ".cache/tools/usr/bin"
+    if (tools / "lake").is_file():
+        lines.append(f'  export PATH="{tools}:$PATH"')
+    elif not shutil.which("lake"):
+        lines = [f"You can check {study} without OAMD,",
+                 "once you have Lean (https://lean-lang.org/install/):"]
+    return "\n".join([
+        *lines,
+        f"  {FETCH}",
+        "  cd ../oamd-research",
+        f"  python3 scripts/replay.py {number}",
+        "Skip the git line if you already have that folder. This way checks the files in it and\n"
+        "does not have OAMD's own sandbox: nothing limits its time and memory or keeps it off\n"
+        "the network.",
+    ])
 
 
 def problem(error):
@@ -285,6 +322,8 @@ def doctor(result):
         end = "\n".join(
             filter(None, [end, "Reason: " + runner["reason"], advice(runner["reason"])])
         )
+        if way := direct(runner["reason"]):
+            end += "\n\n" + way
     return f"OAMD {result['oamd']}\n\n{table(rows)}\n\n{end}"
 
 

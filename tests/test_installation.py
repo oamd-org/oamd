@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from oamd import __main__ as cli
 from oamd import formal_verification as formal
-from oamd import published
+from oamd import published, show
 from oamd.discovery import ROOT
 from tests.test_published import package
 
@@ -32,6 +32,7 @@ PROOF = "import Mathlib.Card\ntheorem Small.one : 1 = 1 := rfl\n"
 GONE = ("Main.lean:1:0: error: object file '/deps/mathlib/Mathlib/Card.olean' "
         "of module Mathlib.Card does not exist\n")
 WRONG = "Main.lean:2:30: error: Type mismatch\n"
+NO_SESSION = "Failed to connect to user scope bus via local transport: No data available\n"
 
 
 class Gaps(unittest.TestCase):
@@ -72,10 +73,10 @@ class Gaps(unittest.TestCase):
         return self.packages / package / ".lake/build/lib/lean" / (module + part)
 
     @contextlib.contextmanager
-    def says(self, text, code, rewrite=None):
+    def says(self, text, code, rewrite=None, starts=True):
         """Stand in for the sandbox. Lean starts, and then answers every step like this."""
         def run(cmd, stdout, cwd, **_):
-            version = cmd[-1] == "--version"
+            version = starts and cmd[-1] == "--version"
             if rewrite:
                 (cwd / "Main.lean").write_text(rewrite)
             stdout.write(b"Lean (version 4)" if version else text.encode())
@@ -185,14 +186,59 @@ class Gaps(unittest.TestCase):
             self.assertEqual((code, out), (2, ""))
             self.assertIn("This says nothing about the draft.", err)
 
+    def test_no_user_session(self):
+        study = self.root / "study"
+        for name, data in package(main=PROOF.encode()).items():
+            self.write(study / name, data.decode())
+        cause = "There is no usable systemd user session. " + NO_SESSION.strip()
+        with self.says(NO_SESSION, 1, starts=False), patch.object(show, "ROOT", self.root):
+            code, out, err = self.start("recheck", str(study), "--json")
+            self.assertEqual((code, json.loads(out)["verdict"]), (2, "NOT CHECKED"))
+            self.assertIn(cause, json.loads(out)["reason"])
+            self.assertIn(f"{cause}. This says nothing about the study.\n", err)
+            self.assertIn("The closed sandbox\nof a coding agent often has none", err)
+            self.assertIn("\n  python3 scripts/replay.py 42\n", err)
+            self.assertIn("does not have OAMD's own sandbox", err)
+            self.assertNotIn("export PATH", err)
+            self.write(self.root / ".cache/tools/usr/bin/lake", "")
+            self.assertIn(f'\n  export PATH="{self.root}/.cache/tools/usr/bin:$PATH"\n',
+                          self.start("recheck", str(study))[2])
+            code, out, _ = self.start("doctor")
+            self.assertEqual(code, 1)
+            self.assertIn(f"Reason: {cause}\n", out)
+            self.assertIn("\n  python3 scripts/replay.py 10\n", out)
+            code, out, _ = self.start("doctor", "--json")
+            self.assertEqual((code, json.loads(out)["proof_runner"]["ready"]), (1, False))
+            # A study that is wrong without running Lean is still wrong.
+            self.write(study / "lean/Main.lean", PROOF + " ")
+            code, _, err = self.start("recheck", str(study))
+            self.assertEqual(code, 1)
+            self.assertNotIn("replay.py", err)
+
+    def test_the_other_way_is_only_for_published_studies(self):
+        for name, number in (("OAMD-2026-0003", "3"), ("OAMD-2026-0120", "120"),
+                             ("OAMD-2027-0001", "OAMD-2027-0001"), ("LOCAL-01", None),
+                             ("OAMD-2026-0003; true", None), (["OAMD-2026-0003"], None)):
+            self.write(self.root / "metadata.json", json.dumps(dict(id=name)))
+            with self.subTest(name=name):
+                text = show.direct(NO_SESSION, self.root)
+                self.assertEqual(text != "", number is not None)
+                if number:
+                    self.assertIn(f"\n  python3 scripts/replay.py {number}\n", text)
+        self.write(self.root / "metadata.json", "[]")
+        self.assertEqual(show.direct(NO_SESSION, self.root), "")
+        self.assertEqual(show.direct("no Lean"), "")
+
     def test_doctor(self):
         with self.says("", 0):
             code, out, _ = self.start("doctor")
+            self.assertEqual(code, 0)
             self.assertRegex(out, r"ok +Lean .*\n +ok +Mathlib +complete\n")
             self.assertIn("\nReady. ", out)
             self.compiled(CARD).unlink()
             self.compiled(OTHER).unlink()
             code, out, _ = self.start("doctor")
+            self.assertEqual(code, 1)
             self.assertRegex(out, r"ok +Lean .*\n +failed +Mathlib +incomplete\n")
             self.assertIn("\nNot ready. ", out)
             self.assertIn("Reason: part of the installed Mathlib is missing: Mathlib.Card and 1 "
@@ -209,24 +255,25 @@ class Gaps(unittest.TestCase):
 class Bootstrap(unittest.TestCase):
     """Run the real script with stand-ins for the programs it calls."""
 
-    def launch(self, broken):
+    def launch(self, broken, *words, elan="tools"):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for folder in ("bin", "lean", "tools"):
-                (root / folder).mkdir()
+            for folder in {"bin", "lean", "tools", elan}:
+                (root / folder).mkdir(parents=True)
             shutil.copy(ROOT / "bin/bootstrap", root / "bin")
             for name in ("lean-toolchain", "lake-manifest.json"):
                 shutil.copy(ROOT / "lean" / name, root / "lean")
             for name in ("bin/oamd", "tools/git", "tools/curl", "tools/bwrap", "tools/uv",
-                         "tools/elan"):
+                         "tools/systemd-run", f"{elan}/elan", f"{elan}/lake"):
                 (root / name).write_text('#!/bin/sh\necho "${0##*/} $*" >> "$CALLS"\n'
                                          'case "$*" in *"$BROKEN") exit 1 ;; esac\n')
                 (root / name).chmod(0o755)
             run = subprocess.run(
-                [str(root / "bin/bootstrap")], capture_output=True, text=True, timeout=60,
+                [str(root / "bin/bootstrap"), *words], capture_output=True, text=True, timeout=60,
                 env=dict(PATH=f"{root / 'tools'}:/usr/bin:/bin", HOME=tmp, BROKEN=broken,
                          CALLS=str(root / "calls")))
-            calls = (root / "calls").read_text().splitlines()
+            calls = (root / "calls").read_text().splitlines() if (root / "calls").exists() else []
+            self.assertNotIn("export", run.stderr)
             return run, [line.rpartition("lake exe ")[2] for line in calls]
 
     def test_every_file_is_unpacked_again(self):
@@ -241,6 +288,40 @@ class Bootstrap(unittest.TestCase):
                 run, calls = self.launch(broken)
                 self.assertEqual((run.returncode, calls[-1]), (1, broken))
                 self.assertIn("Mathlib is not complete. Run bin/bootstrap again.", run.stderr)
+
+    def test_no_user_session_stops_before_the_download(self):
+        session = "systemd-run --user --scope --quiet true"
+        run, calls = self.launch(session.partition(" ")[2])
+        self.assertEqual((run.returncode, run.stdout, calls), (1, "", [session]))
+        self.assertIn("no usable systemd user session", run.stderr)
+        self.assertIn("The closed sandbox of a coding agent often has no such session", run.stderr)
+        self.assertIn("Nothing was downloaded.", run.stderr)
+        # The script cannot ask Python for this text, so compare the two.
+        for line in show.direct(NO_SESSION).splitlines():
+            if line.startswith(("  git", "  cd", "  python3")):
+                self.assertIn(f"\n  {line}\n", run.stderr)
+        self.assertIn("does not have OAMD's own sandbox", run.stderr)
+        run, calls = self.launch(session.partition(" ")[2], "--anyway")
+        self.assertEqual((calls[0], calls[-1]), (session, "oamd doctor"))
+        self.assertIn("Installing all the same.", run.stderr)
+        self.assertNotIn("Nothing was downloaded.", run.stderr)
+
+    def test_not_ready_is_not_a_success(self):
+        run, calls = self.launch("doctor")
+        self.assertEqual((run.returncode, calls[-1]), (1, "oamd doctor"))
+
+    def test_the_line_that_makes_lake_known(self):
+        self.assertNotIn("export PATH", self.launch("nothing")[0].stdout)
+        for broken, code in (("nothing", 0), ("doctor", 1)):
+            run, _ = self.launch(broken, elan=".cache/tools/usr/bin")
+            self.assertEqual(run.returncode, code)
+            self.assertRegex(
+                run.stdout, r'\n  export PATH="/.*/\.cache/tools/usr/bin:\$PATH"\n$')
+
+    def test_an_unknown_option_changes_nothing(self):
+        run, calls = self.launch("nothing", "--force")
+        self.assertEqual((run.returncode, calls), (2, []))
+        self.assertIn("Usage: bin/bootstrap [--anyway]", run.stderr)
 
 
 if __name__ == "__main__":

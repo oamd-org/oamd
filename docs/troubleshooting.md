@@ -1,8 +1,8 @@
 # Troubleshooting
 
 Start with `bin/oamd doctor`. It starts Lean inside the real sandbox, changes
-nothing, and names what is missing. Below are the messages OAMD prints, with what
-to do about each.
+nothing, and names what is missing. Its exit code is 0 for "Ready" and 1 for
+"Not ready". Below are the messages OAMD prints, with what to do about each.
 
 ## Installation
 
@@ -10,6 +10,13 @@ to do about each.
 
 Install the listed programs. On Ubuntu: `sudo apt install git curl bubblewrap`.
 For uv, see [its installation page](https://docs.astral.sh/uv/getting-started/installation/).
+
+### `OAMD cannot check proofs here, because it finds no usable systemd user session`
+
+`bin/bootstrap` stopped before the download. See
+[No systemd user session](#no-systemd-user-session). To install all the same, for
+example because you will check proofs from another terminal, run
+`bin/bootstrap --anyway`.
 
 ### `OAMD is not set up yet`
 
@@ -47,11 +54,38 @@ afterwards, delete `lean/.lake` and run `bin/bootstrap` once more.
 
 Until then, `recheck` still works for a study that does not need the missing files.
 
-### `Failed to connect to user scope bus via local transport: No such file or directory`
+### No systemd user session
 
-Lean runs inside your systemd user session, and this shell has none. That is
-normal in a container and in a shell opened with `su` or `sudo`. Log in to the
-computer directly, at the screen or over SSH.
+The message is `There is no usable systemd user session. Failed to connect to user
+scope bus via local transport`, and then `No such file or directory` or
+`No data available`. Lean runs inside your systemd user session, and this shell has
+none. That is normal in a container and in a shell opened with `su` or `sudo`. Log
+in to the computer directly, at the screen or over SSH.
+
+The closed sandbox of a coding agent often has no such session either, even if the
+computer runs systemd. Then run the check in your own terminal.
+
+If you cannot, check a published study without OAMD. This needs only Python and
+[Lean](https://lean-lang.org/install/):
+
+```sh
+git clone https://github.com/oamd-org/research.git ../oamd-research
+cd ../oamd-research
+python3 scripts/replay.py 10
+```
+
+The number is that of the study. This way compiles the same proofs and repeats them
+in a fresh kernel, but without OAMD's own sandbox: nothing limits its time and memory
+or keeps it off the network.
+
+### `Lean is not installed, or 'lake' is not on your PATH`
+
+`scripts/replay.py` in the research repository says this. If `bin/bootstrap` fetched
+elan, `lake` is in the `oamd` folder. Run this there, then go on in the same terminal:
+
+```sh
+export PATH="$PWD/.cache/tools/usr/bin:$PATH"
+```
 
 ### `Failed to connect to user scope bus via local transport: Operation not permitted` or `No usable temporary directory found`
 

@@ -55,11 +55,12 @@ a second account helps, but it is still AI review, not human review.
 
 Many agents run commands in a sandbox. OAMD runs every proof in a sandbox of its
 own, and one usually cannot start inside the other. Then `bin/oamd doctor` says
-**Ready** in your terminal but **Not ready** when the agent runs it, for example:
+**Ready** in your terminal but **Not ready** when the agent runs it, and
+`bin/bootstrap` stops there before the download. For example:
 
 ```text
 Not ready. Proofs cannot be checked here yet.
-Reason: isolated check failed: lean (exit 1): Failed to connect to user scope bus via local transport: Operation not permitted
+Reason: There is no usable systemd user session. Failed to connect to user scope bus via local transport: Operation not permitted
 ```
 
 We see this in Codex 0.179 when it may write only inside the project. There are
@@ -67,7 +68,11 @@ two ways to handle it:
 
 - When the agent asks to run a `bin/oamd` command outside its sandbox, read the
   command and allow it. The proof is still checked in OAMD's own sandbox.
-- Or run the proof checks yourself and let the agent read the result.
+- Or run `bin/bootstrap` and the proof checks yourself and let the agent read the
+  result.
+
+If neither is possible, a published study can still be checked
+[without OAMD's sandbox](troubleshooting.md#no-systemd-user-session).
 
 There is no need to turn off the agent's sandbox for everything else, and we
 advise against it.
@@ -88,7 +93,8 @@ It helps with writing and is not evidence. For a real check of a study, see
 ## Let the agent read exact results
 
 Every command prints text for people. With `--json` it prints the full result as
-JSON, which suits agents and scripts:
+JSON, which suits agents and scripts. The exit code of `doctor` is 0 for **Ready**
+and 1 for **Not ready**:
 
 ```sh
 bin/oamd doctor --json

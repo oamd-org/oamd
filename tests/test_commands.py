@@ -191,6 +191,7 @@ class Output(unittest.TestCase):
             self.assertIn("missing  Bubblewrap", text)
             self.assertIn(reason, text)
             self.assertIn(expected, text)
+            self.assertEqual("scripts/replay.py" in text, "user scope bus" in reason)
 
     def test_blocked_examples_are_not_called_failures(self):
         text = show.render(

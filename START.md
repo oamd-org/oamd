@@ -42,10 +42,11 @@ bin/oamd cycle --dry-run
 
 `bin/bootstrap` installs the locked Python packages, Lean and Mathlib. It
 downloads about 1.2 GB and uses about 12 GB of disk, so tell the user first.
-Continue once `doctor` says "Ready". Read the text and not the exit code, which
-is 0 in both cases. If it says "Not ready", explain the
-reason it gives. If it is ready in the user's terminal but not in yours, your own
-sandbox is in the way. See [the agent guide](docs/coding-agents.md#when-the-agents-own-sandbox-gets-in-the-way).
+It stops before the download if this shell has no systemd user session, which is
+common in an agent's own sandbox. Then tell the user what it printed.
+Continue once `doctor` says "Ready" (exit code 0). If it says "Not ready" (exit
+code 1), explain the reason it gives. If it is ready in the user's terminal but
+not in yours, your own sandbox is in the way. See [the agent guide](docs/coding-agents.md#when-the-agents-own-sandbox-gets-in-the-way).
 Never report a blocked check as a pass.
 
 Commands print text for people. Add `--json` when you need the complete result,

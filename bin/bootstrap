@@ -1,10 +1,45 @@
 #!/bin/sh
 # Install the pinned Python packages, Lean and Mathlib. No root needed. Safe to run again.
+# It stops before the download if proofs cannot be checked here. --anyway installs all the same.
 set -eu
+case "${1-}" in
+    "" | --anyway) ;;
+    *) echo "Usage: bin/bootstrap [--anyway]" >&2; exit 2 ;;
+esac
 cd "$(dirname "$(readlink -f "$0")")/.."
 step() { printf '\n[%s of 4] %s\n' "$1" "$2"; }
 
 # Name everything that is missing at once, before any long download.
+stop=""
+# Every check runs inside the systemd user session. Start an empty one the way a check does.
+if ! answer="$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="/run/user/$(id -u)" \
+    systemd-run --user --scope --quiet true 2>&1)"; then
+    cat >&2 <<EOF
+OAMD cannot check proofs here, because it finds no usable systemd user session.
+It needs one to limit what a check may use. The test with systemd-run answered:
+  $answer
+
+The closed sandbox of a coding agent often has no such session, even on a computer that
+runs systemd. The same is true of containers and of shells opened with su or sudo.
+
+You can
+- run bin/bootstrap in your own terminal, after logging in at the screen or over SSH, or
+- check a published study without OAMD, for example study 10. You need Lean on your PATH
+  (https://lean-lang.org/install/) and about 6 GB of disk:
+    git clone https://github.com/oamd-org/research.git ../oamd-research
+    cd ../oamd-research
+    python3 scripts/replay.py 10
+  This way does not have OAMD's own sandbox: nothing limits its time and memory or keeps
+  it off the network.
+
+EOF
+    if [ "${1-}" = --anyway ]; then
+        echo "Installing all the same. The self-test at the end will say \"Not ready\"." >&2
+    else
+        echo "Nothing was downloaded. To install OAMD here all the same: bin/bootstrap --anyway" >&2
+        stop=yes
+    fi
+fi
 missing=""
 need() { command -v "$1" >/dev/null || missing="$missing
   $1: $2"; }
@@ -14,11 +49,9 @@ need bwrap "sudo apt install bubblewrap"
 need uv "see https://docs.astral.sh/uv/getting-started/installation/"
 if [ -n "$missing" ]; then
     echo "Please install these first, then run bin/bootstrap again:$missing" >&2
-    exit 1
+    stop=yes
 fi
-if [ ! -d /run/systemd/system ]; then
-    echo "Warning: systemd is not running here. OAMD will install, but it cannot check proofs." >&2
-fi
+if [ -n "$stop" ]; then exit 1; fi
 if [ ! -d lean/.lake/packages/mathlib/.lake/build ]; then
     free=$(($(df -Pk . | awk 'NR==2 {print $4}') / 1000000))
     echo "This downloads about 1.2 GB and uses about 12 GB of disk. You have $free GB free."
@@ -57,4 +90,12 @@ fi
 cd ..
 
 step 4 "Self-test"
-exec bin/oamd doctor
+code=0
+bin/oamd doctor || code=$?
+if [ -x .cache/tools/usr/bin/lake ]; then
+    echo
+    echo "bin/oamd finds Lean by itself. Other programs, such as scripts/replay.py in the"
+    echo "research repository, need this line first, in the same terminal:"
+    echo "  export PATH=\"$PWD/.cache/tools/usr/bin:\$PATH\""
+fi
+exit "$code"

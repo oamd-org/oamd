@@ -5,7 +5,7 @@ code.
 
 ## Current status
 
-Version 0.1.2 has no publishing command. It can rehearse a release offline
+Version 0.1.3 has no publishing command. It can rehearse a release offline
 with `bin/oamd shadow`. The code that would talk to GitHub is tested only
 against in-memory stand-ins, and no command uses it. `bin/oamd cycle`
 refuses to run if `publish` is set to true.
